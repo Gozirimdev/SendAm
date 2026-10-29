@@ -27,8 +27,8 @@ const features = [
     icon: ArrowLeftRight,
   },
   {
-    title: 'Multi-chain infrastructure',
-    desc: 'Lisk is the settlement layer for every route, domestic and cross-border alike.',
+    title: 'Blockchain settlement',
+    desc: 'Fast and cost-effective settlement on Ethereum Layer 2 infrastructure for all payment routes.',
     icon: Network,
   },
 ];

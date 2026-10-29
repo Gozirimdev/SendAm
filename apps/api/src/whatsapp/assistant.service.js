@@ -12,6 +12,8 @@ const { resolveDestination, describeFailure } = require('./recipient.service');
 const { confirmPendingSend, clearPendingSend, isExpired } = require('./send.service');
 const pinFlow = require('./pinFlow.service');
 const faucet = require('../faucet/faucet.service');
+const conversationRouter = require('./conversationRouter');
+const conversationService = require('../ai/conversation.service');
 
 // Matches sendam-ai's default flow token TTL (15 min) — no point outliving
 // the token we'd be resuming.
@@ -504,30 +506,53 @@ const processMessage = async (phoneNumber, whatsappName, text) => {
     return;
   }
 
-  let decoded = null;
-  try {
-    decoded = await sendamAi.decode(text, { userId: user.id });
-    await writeAuditLog({
-      actorType: 'user',
-      actorId: user.id,
-      action: 'sendam_ai.decode',
-      entityType: 'User',
-      entityId: user.id,
-      metadata: { request: { text, userId: user.id }, response: decoded },
-    });
-  } catch (error) {
-    // A sendam-ai outage/misconfiguration must not cost the user their
-    // message — fall through to the generic help reply below, same as an
-    // unrecognized command today.
-    logger.warn(`sendam-ai decode failed for ${phoneNumber}: ${error.message}`);
-    await writeAuditLog({
-      actorType: 'user',
-      actorId: user.id,
-      action: 'sendam_ai.decode',
-      entityType: 'User',
-      entityId: user.id,
-      metadata: { request: { text, userId: user.id }, error: error.message },
-    });
+  // Route to appropriate handler: AI conversation or intent decoder
+  const route = await conversationRouter.route({ phoneNumber, user, text });
+
+  if (route.type === 'conversation') {
+    // Use conversational AI
+    try {
+      const response = await conversationService.processMessage({
+        phoneNumber,
+        user,
+        text,
+      });
+      await sendTextMessage(phoneNumber, response);
+      return;
+    } catch (error) {
+      logger.error(`AI conversation failed for ${phoneNumber}:`, error);
+      // Fall through to intent decoder as backup
+    }
+  }
+
+  // Intent decoder path (either explicitly routed here or fallback from AI failure)
+  let decoded = route.decoded || null;
+
+  if (!decoded) {
+    try {
+      decoded = await sendamAi.decode(text, { userId: user.id });
+      await writeAuditLog({
+        actorType: 'user',
+        actorId: user.id,
+        action: 'sendam_ai.decode',
+        entityType: 'User',
+        entityId: user.id,
+        metadata: { request: { text, userId: user.id }, response: decoded },
+      });
+    } catch (error) {
+      // A sendam-ai outage/misconfiguration must not cost the user their
+      // message — fall through to the generic help reply below, same as an
+      // unrecognized command today.
+      logger.warn(`sendam-ai decode failed for ${phoneNumber}: ${error.message}`);
+      await writeAuditLog({
+        actorType: 'user',
+        actorId: user.id,
+        action: 'sendam_ai.decode',
+        entityType: 'User',
+        entityId: user.id,
+        metadata: { request: { text, userId: user.id }, error: error.message },
+      });
+    }
   }
 
   const greetingReply = resolveGreetingReply(decoded);

@@ -177,7 +177,7 @@ export default function Onboard() {
         <div className="w-full max-w-md bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center">
           <h1 className="text-2xl font-bold text-dark mb-2">Ready to create your wallet</h1>
           <p className="text-gray-500 mb-1">PIN set{passkeyRegistered ? ' · Passkey enabled' : ''}.</p>
-          <p className="text-gray-500 mb-6">Click below to activate your SendAm wallet on Lisk.</p>
+          <p className="text-gray-500 mb-6">Click below to activate your SendAm wallet.</p>
 
           {error && <p className="text-red-600 text-sm mb-4">{error}</p>}
 
