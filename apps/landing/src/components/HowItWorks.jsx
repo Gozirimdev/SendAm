@@ -13,8 +13,8 @@ const steps = [
   },
   {
     n: '3',
-    title: 'Settle quietly',
-    desc: 'The orchestrator picks Lisk or a ramp partner while the user sees one clean receipt.',
+    title: 'Settle automatically',
+    desc: 'The payment orchestrator routes through blockchain or fiat rails, showing you one clean receipt.',
     command: 'Receipt ready',
   },
 ];

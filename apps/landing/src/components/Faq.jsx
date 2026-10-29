@@ -4,19 +4,19 @@ import { ChevronDown } from 'lucide-react';
 const faqs = [
   {
     q: 'Do users need to understand crypto?',
-    a: 'No. Users interact through WhatsApp, phone numbers, contacts, receipts, PINs, and flows. The blockchain rail is selected by SendAm in the background.',
+    a: 'No. Users interact through WhatsApp, phone numbers, contacts, receipts, and PINs. The blockchain settlement happens automatically in the background.',
   },
   {
     q: 'Which blockchain does SendAm use?',
-    a: 'Lisk is the settlement layer for every payment, domestic and cross-border alike.',
+    a: 'SendAm uses Lisk (an Ethereum L2) for blockchain settlement, providing fast and cost-effective transactions.',
   },
   {
     q: 'How are wallets managed?',
-    a: 'Every phone number maps to a wallet on Lisk. Signing keys are held by a separate private service, never by the app you interact with.',
+    a: 'Every phone number maps to a managed wallet. Signing keys are held by a separate custody service, never by the app you interact with, ensuring maximum security.',
   },
   {
     q: 'Is this production-ready today?',
-    a: 'The architecture is being upgraded for production, including KYC, PIN verification, queues, audit logs, and provider integrations. Live money movement should wait for credentials, contracts, compliance review, and monitoring.',
+    a: 'SendAm is currently running on testnet for development and testing. Production deployment requires KYC provider integration, compliance review, and monitoring infrastructure.',
   },
 ];
 
