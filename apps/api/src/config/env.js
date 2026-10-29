@@ -92,6 +92,16 @@ module.exports = {
     // real cold-start-sized timeout. See sendamAi.client.js for the default.
     timeoutMs: Number(process.env.SENDAM_AI_TIMEOUT_MS) || 30000,
   },
+  // AI Chatbot configuration (conversational AI, separate from intent decoder above)
+  ai: {
+    provider: process.env.AI_PROVIDER || 'anthropic',
+    model: process.env.AI_MODEL || 'claude-sonnet-4-0',
+    anthropicApiKey: process.env.ANTHROPIC_API_KEY,
+    openAiApiKey: process.env.OPENAI_API_KEY,
+    maxTokens: Number(process.env.AI_MAX_TOKENS) || 2048,
+    conversationTtlSec: Number(process.env.AI_CONVERSATION_TTL_SEC) || 1800,
+    maxContextMessages: Number(process.env.AI_MAX_CONTEXT_MESSAGES) || 20,
+  },
   lisk: {
     chainId: process.env.LISK_CHAIN_ID || 'lisk',
     rpcUrl: process.env.LISK_RPC_URL,
