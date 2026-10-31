@@ -162,6 +162,15 @@ const sendFirstWelcome = async ({ phoneNumber, user }) => {
     bodyText: `Hi${name ? ` ${name}` : ''}! 👋 Welcome to SendAm. Send and receive money right here on WhatsApp. Tap below to create your wallet and get started.`,
     buttons: [{ id: WALLET_CREATE_BUTTON, title: 'Create wallet' }],
   });
+  // Mark the welcome only after WhatsApp accepted the send. Keep any active
+  // flow data intact; this marker has no token and will not consume a reply.
+  const pendingFlow = user.pendingFlow && typeof user.pendingFlow === 'object' && !Array.isArray(user.pendingFlow)
+    ? user.pendingFlow
+    : {};
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { pendingFlow: { ...pendingFlow, welcomeSentAt: Date.now() } },
+  });
 };
 
 const sendWalletAssetPicker = async (phoneNumber) => {
@@ -570,7 +579,7 @@ const processMessage = async (phoneNumber, whatsappName, text, interactionId) =>
     return;
   }
 
-  if (!existingWallet) {
+  if (!existingWallet && !user.pendingFlow?.welcomeSentAt) {
     await sendFirstWelcome({ phoneNumber, user });
     return;
   }
