@@ -1,5 +1,6 @@
 const custody = require('../custody/custody.client');
 const lisk = require('../chain/lisk.reader');
+const roqqu = require('../roqqu/roqqu.client');
 const { writeAuditLog } = require('../common/audit.service');
 const prisma = require('../common/prisma');
 const { withIdAlias, withIdAliases } = require('../common/records');
@@ -11,7 +12,7 @@ const { withIdAlias, withIdAliases } = require('../common/records');
 // here is the mapping from a SendAm user to an address, the read paths (which
 // only ever touch public chain data), and the audit trail.
 
-const createOrGetWallet = async ({ user, phoneNumber }) => {
+const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody', roqquNetwork, roqquCustomer, asset }) => {
   let owner = user;
   if (!owner) {
     owner = await prisma.user.findUnique({ where: { phoneNumber } });
@@ -20,50 +21,69 @@ const createOrGetWallet = async ({ user, phoneNumber }) => {
 
   const existing = await prisma.wallet.findUnique({ where: { userId: owner.id } });
   if (existing) return withIdAlias(existing);
+  if (provider !== 'roqqu' && !chain) {
+    throw new Error('Choose a supported wallet network before creating a new wallet.');
+  }
 
-  // Idempotent on `ref` inside custody, so a retry (or a second request racing
-  // this one) resolves to the same address rather than minting a second wallet.
-  const custodied = await custody.createWallet({ ref: owner.id });
+  // Roqqu RAS wallet generation has no documented idempotency key. Serialize
+  // first-time provisioning per user so double taps do not create duplicates.
+  const wallet = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${owner.id}))`;
+    const raced = await tx.wallet.findUnique({ where: { userId: owner.id } });
+    if (raced) return raced;
 
-  let wallet;
-  try {
-    wallet = await prisma.wallet.create({
+    let address;
+    let providerWalletId;
+    let savedProvider = provider;
+    let savedChain = chain;
+    let network = asset ? `${chain}:${String(asset).toLowerCase()}` : chain;
+    let supportedChains = [chain];
+
+    if (provider === 'roqqu') {
+      const generated = await roqqu.generateWallet({ network: roqquNetwork, customer: roqquCustomer });
+      address = generated.address;
+      providerWalletId = generated.address;
+      savedChain = generated.chain;
+      network = `roqqu:${generated.network}:${generated.asset.toLowerCase()}`;
+      supportedChains = [savedChain];
+    } else {
+      const custodied = await custody.createWallet({ ref: owner.id, chain });
+      if (String(custodied.chain || '').toLowerCase() !== String(chain).toLowerCase()) {
+        throw new Error(`Wallet provider did not confirm the requested ${chain} network.`);
+      }
+      address = custodied.address;
+      providerWalletId = custodied.ref;
+      savedProvider = 'custody';
+      network = 'custody';
+    }
+
+    const created = await tx.wallet.create({
       data: {
         userId: owner.id,
         phoneNumber: owner.phoneNumber,
-        provider: 'custody',
-        providerWalletId: custodied.ref,
-        address: custodied.address,
-        publicKey: custodied.address,
-        primaryChain: 'lisk',
-        supportedChains: ['lisk'],
-        network: 'custody',
+        provider: savedProvider,
+        providerWalletId,
+        address,
+        publicKey: address,
+        primaryChain: savedChain,
+        supportedChains,
+        network,
       },
     });
-  } catch (error) {
-    // Wallet.userId is unique. Two messages arriving together (a "balance" and
-    // a send, say) both reach this point; custody already gave them the same
-    // address, so the loser just reads the winner's row instead of failing the
-    // user's request outright.
-    if (error.code !== 'P2002') throw error;
-    const raced = await prisma.wallet.findUnique({ where: { userId: owner.id } });
-    if (!raced) throw error;
-    return withIdAlias(raced);
+    await tx.user.update({ where: { id: owner.id }, data: { walletId: created.id } });
+    return created;
+  }, { maxWait: 10000, timeout: 25000 });
+
+  if (wallet.provider === 'roqqu' || wallet.provider === 'custody') {
+    await writeAuditLog({
+      actorType: 'system',
+      actorId: String(owner.id),
+      action: 'wallet.created',
+      entityType: 'Wallet',
+      entityId: String(wallet.id),
+      metadata: { provider: wallet.provider, address: wallet.address, chain: wallet.primaryChain },
+    });
   }
-
-  await prisma.user.update({
-    where: { id: owner.id },
-    data: { walletId: wallet.id },
-  });
-  await writeAuditLog({
-    actorType: 'system',
-    actorId: String(owner.id),
-    action: 'wallet.created',
-    entityType: 'Wallet',
-    entityId: String(wallet.id),
-    metadata: { provider: wallet.provider, address: wallet.address },
-  });
-
   return withIdAlias(wallet);
 };
 
@@ -73,29 +93,42 @@ const getWalletByPhoneNumber = async (phoneNumber) => {
 };
 
 const addressOf = (wallet) => wallet.address || wallet.publicKey;
+const requireLiskWallet = (wallet) => {
+  if (wallet?.primaryChain !== 'lisk') {
+    throw new Error('Balance reads and transfers are not enabled for this wallet network.');
+  }
+};
 
-const balance = async ({ wallet }) => lisk.getBalance({ address: addressOf(wallet) });
+const balance = async ({ wallet }) => {
+  requireLiskWallet(wallet);
+  return lisk.getBalance({ address: addressOf(wallet) });
+};
 
 // All tokens the wallet holds (native + ERC-20), for the multi-token balance view.
-const tokenBalances = async ({ wallet, limit }) =>
-  lisk.getTokenBalances({ address: addressOf(wallet), limit });
+const tokenBalances = async ({ wallet, limit }) => {
+  requireLiskWallet(wallet);
+  return lisk.getTokenBalances({ address: addressOf(wallet), limit });
+};
 
 // Confirms a transfer can actually succeed before it is submitted — separately
 // checking the token balance and the native balance that pays for gas. Runs
 // locally against public chain data; custody is only asked once the answer is
 // yes, so a doomed send never consumes an idempotency key.
-const preflightSend = async ({ wallet, destination, amount, tokenAddress }) =>
-  lisk.preflightTransfer({
+const preflightSend = async ({ wallet, destination, amount, tokenAddress }) => {
+  requireLiskWallet(wallet);
+  return lisk.preflightTransfer({
     fromAddress: addressOf(wallet),
     destination,
     amount,
     tokenAddress,
   });
+};
 
 // `idempotencyKey` is not optional: custody requires one on every transfer so a
 // replayed request cannot become a double spend. Callers pass the Transaction
 // row's id — one payment, one key.
 const sendToken = async ({ wallet, destination, amount, tokenAddress, idempotencyKey }) => {
+  requireLiskWallet(wallet);
   const result = await custody.transfer({
     from: addressOf(wallet),
     to: destination,

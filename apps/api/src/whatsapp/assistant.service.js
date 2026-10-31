@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const walletService = require('../account/account.service');
 const { tokenToNaira } = require('../pricing/pricing.service');
-const { sendTextMessage } = require('../services/whatsapp.service');
+const { sendTextMessage, sendListMessage, sendReplyButtons } = require('../services/whatsapp.service');
 const prisma = require('../common/prisma');
 const logger = require('../utils/logger');
 const sendamAi = require('../sendamAi/sendamAi.client');
@@ -14,13 +14,18 @@ const pinFlow = require('./pinFlow.service');
 const faucet = require('../faucet/faucet.service');
 const conversationRouter = require('./conversationRouter');
 const conversationService = require('../ai/conversation.service');
+const custody = require('../custody/custody.client');
+const roqqu = require('../roqqu/roqqu.client');
 
 // Matches sendam-ai's default flow token TTL (15 min) — no point outliving
 // the token we'd be resuming.
 const PENDING_FLOW_TTL_MS = 15 * 60 * 1000;
 const COLLECT_NAME_FLOW = 'collect_name';
+const ROQQU_CUSTOMER_FLOW = 'roqqu_wallet_customer';
 const GET_STARTED_TTL_MS = 15 * 60 * 1000;
 const REGISTRATION_TOKEN_TTL_MS = 30 * 60 * 1000;
+
+const WALLET_CREATE_BUTTON = 'sendam_create_wallet';
 
 const resolveUser = async (phoneNumber, whatsappName) => {
   let user = await prisma.user.findUnique({ where: { phoneNumber } });
@@ -130,22 +135,144 @@ const startNameCollection = async ({ phoneNumber, user }) => {
   await sendTextMessage(phoneNumber, NAME_PITCH);
 };
 
-// Mints a single-use, expiring link to the browser onboarding form
-// (apps/landing's /onboard page), which collects terms acceptance + a PIN
-// (and an optional passkey) and then, on an explicit "Create Wallet" action,
-// provisions the wallet — see
-// apps/api/src/onboarding/onboarding.service.js::saveSetup/provisionWallet.
-const sendRegistrationLink = async ({ phoneNumber, user }) => {
+// Mints a single-use, expiring link to collect terms acceptance, a payment
+// PIN, and an optional passkey after a wallet address has been selected.
+const createRegistrationLink = async ({ user }) => {
   const token = crypto.randomBytes(24).toString('hex');
   await prisma.user.update({
     where: { id: user.id },
     data: { registrationToken: token, registrationTokenExpiresAt: new Date(Date.now() + REGISTRATION_TOKEN_TTL_MS) },
   });
   const url = `${config.landing.baseUrl.replace(/\/$/, '')}/onboard?token=${token}`;
+  return url;
+};
+
+const sendRegistrationLink = async ({ phoneNumber, user }) => {
+  const url = await createRegistrationLink({ user });
   await sendTextMessage(
     phoneNumber,
     `Great! Finish setting up your wallet here (takes under a minute): ${url}\nThis link expires in 30 minutes.`
   );
+  return url;
+};
+
+const sendFirstWelcome = async ({ phoneNumber, user }) => {
+  const name = user.preferredName || user.whatsappName;
+  await sendReplyButtons(phoneNumber, {
+    bodyText: `Hi${name ? ` ${name}` : ''}! 👋 Welcome to SendAm. Send and receive money right here on WhatsApp. Tap below to create your wallet and get started.`,
+    buttons: [{ id: WALLET_CREATE_BUTTON, title: 'Create wallet' }],
+  });
+};
+
+const sendWalletAssetPicker = async (phoneNumber) => {
+  const rows = [];
+  if (custody.configured()) {
+    rows.push({ id: 'sendam_asset_usdc_ethereum', title: 'USDC · Ethereum', description: 'SendAm wallet address on Ethereum' });
+  }
+  if (config.roqqu.apiKey) {
+    try {
+      const networks = await roqqu.getAvailableWalletNetworks();
+      for (const network of networks) {
+        rows.push({
+          id: `sendam_ras_${network.network}`,
+          title: network.label,
+          description: 'Wallet address provided through Roqqu API Services',
+        });
+      }
+    } catch (error) {
+      logger.warn(`Could not load Roqqu wallet networks: ${error.message}`);
+      if (rows.length === 0) {
+        await sendTextMessage(phoneNumber, 'I could not load wallet options from Roqqu right now. Please try again shortly.');
+        return;
+      }
+    }
+  }
+  if (rows.length === 0) {
+    await sendTextMessage(phoneNumber, 'Wallet creation is being set up. Please try again later.');
+    return;
+  }
+  return sendListMessage(phoneNumber, {
+    bodyText: 'Choose the asset and network address you want to create. Only send the selected asset on its matching network.',
+    buttonText: 'Choose asset',
+    sections: [{ title: 'Wallet options', rows }],
+  });
+};
+
+const sendWalletCreatedMessage = async ({ phoneNumber, user, selection, wallet }) => {
+  const pinSetupUrl = await createRegistrationLink({ user });
+  await sendTextMessage(
+    phoneNumber,
+    `Congratulations${user.preferredName ? `, ${user.preferredName}` : ''}! Your ${selection.label} wallet address is ready:\n${wallet.address || wallet.publicKey}\n\nNext, set your 4–6 digit payment PIN securely here: ${pinSetupUrl}\nDeposits and transfers are not enabled in SendAm for this network yet, so please do not send funds to this address.`
+  );
+};
+
+const createRoqquWallet = async ({ phoneNumber, user, network, customer }) => {
+  let selection;
+  let wallet;
+  try {
+    const networks = await roqqu.getAvailableWalletNetworks();
+    selection = networks.find((item) => item.network === network);
+    if (!selection) throw new Error('That Roqqu network is not currently enabled for wallet generation.');
+    wallet = await walletService.createOrGetWallet({
+      user,
+      provider: 'roqqu',
+      roqquNetwork: selection.network,
+      roqquCustomer: customer,
+      asset: selection.asset,
+    });
+  } catch (error) {
+    logger.warn(`Roqqu wallet creation failed for ${phoneNumber}: ${error.message}`);
+    await sendTextMessage(phoneNumber, 'I could not create that Roqqu wallet right now. Please try again shortly. Your wallet has not been created.');
+    return;
+  }
+  await sendWalletCreatedMessage({ phoneNumber, user, selection, wallet });
+};
+
+const createSelectedWallet = async ({ phoneNumber, user, interactionId }) => {
+  if (typeof interactionId === 'string' && interactionId.startsWith('sendam_ras_')) {
+    const network = interactionId.slice('sendam_ras_'.length);
+    const networks = await roqqu.getAvailableWalletNetworks().catch(() => []);
+    const selection = networks.find((item) => item.network === network);
+    if (!selection) {
+      await sendTextMessage(phoneNumber, 'That Roqqu network is not currently available. Please open the wallet options again.');
+      return true;
+    }
+    if (user.walletId || await prisma.wallet.findUnique({ where: { userId: user.id } })) {
+      await sendTextMessage(phoneNumber, 'You already have a SendAm wallet. Say “receive” to get its address.');
+      return true;
+    }
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { pendingFlow: { flow: ROQQU_CUSTOMER_FLOW, network, expiresAt: Date.now() + PENDING_FLOW_TTL_MS } },
+    });
+    await sendTextMessage(
+      phoneNumber,
+      `To create your ${selection.label} wallet with Roqqu, send your details in this format:\nFirst name | Last name | email@example.com\n\nReply CANCEL to stop.`
+    );
+    return true;
+  }
+
+  const selection = interactionId === 'sendam_asset_usdc_ethereum'
+    ? { provider: 'custody', chain: 'ethereum', asset: 'USDC', label: 'USDC on Ethereum' }
+    : null;
+  if (!selection) return false;
+
+  if (user.walletId || await prisma.wallet.findUnique({ where: { userId: user.id } })) {
+    await sendTextMessage(phoneNumber, 'You already have a SendAm wallet. Say “receive” to get its address.');
+    return true;
+  }
+
+  let wallet;
+  try {
+    wallet = await walletService.createOrGetWallet({ user, ...selection });
+  } catch (error) {
+    logger.warn(`Wallet creation failed for ${phoneNumber} (${selection.label}): ${error.message}`);
+    await sendTextMessage(phoneNumber, 'I could not create that wallet right now. Please try again shortly. Your wallet has not been created.');
+    return true;
+  }
+
+  await sendWalletCreatedMessage({ phoneNumber, user, selection, wallet });
+  return true;
 };
 
 const completeNameCollection = async ({ phoneNumber, user, name }) => {
@@ -199,6 +326,43 @@ const handlePendingFlow = async ({ phoneNumber, user, text }) => {
   if (result.flow === COLLECT_NAME_FLOW) {
     await completeNameCollection({ phoneNumber, user, name: result.slots?.name });
   }
+  return true;
+};
+
+// RAS requires the customer's first name, last name, and email to generate a
+// customer wallet. Keep this short-lived onboarding state in the existing JSON
+// field; the details are sent to Roqqu but are not stored on the SendAm user.
+const handlePendingRoqquWallet = async ({ phoneNumber, user, text }) => {
+  const pending = user.pendingFlow;
+  if (pending?.flow !== ROQQU_CUSTOMER_FLOW) return false;
+
+  if (Date.now() > Number(pending.expiresAt || 0)) {
+    await prisma.user.update({ where: { id: user.id }, data: { pendingFlow: null } });
+    await sendTextMessage(phoneNumber, 'That wallet request expired. Say “create wallet” to start again.');
+    return true;
+  }
+
+  if (String(text || '').trim().toLowerCase() === 'cancel') {
+    await prisma.user.update({ where: { id: user.id }, data: { pendingFlow: null } });
+    await sendTextMessage(phoneNumber, 'Wallet creation cancelled.');
+    return true;
+  }
+
+  const parts = String(text || '').split('|').map((part) => part.trim());
+  const [firstName, lastName, email] = parts;
+  const validEmail = typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  if (parts.length !== 3 || !isValidName(firstName) || !isValidName(lastName) || !validEmail) {
+    await sendTextMessage(phoneNumber, 'Please send all three details in this format:\nFirst name | Last name | email@example.com\n\nReply CANCEL to stop.');
+    return true;
+  }
+
+  await prisma.user.update({ where: { id: user.id }, data: { pendingFlow: null } });
+  await createRoqquWallet({
+    phoneNumber,
+    user,
+    network: pending.network,
+    customer: { first_name: firstName, last_name: lastName, email: email.toLowerCase() },
+  });
   return true;
 };
 
@@ -284,6 +448,10 @@ const requestConfirmation = async ({ phoneNumber, user, intent }) => {
       phoneNumber,
       "You don't have a SendAm wallet yet. Reply \"setup\" and I'll send you the link to create one."
     );
+    return;
+  }
+  if (wallet.primaryChain !== 'lisk') {
+    await sendTextMessage(phoneNumber, 'Payments are not enabled for this wallet network yet. No payment was started.');
     return;
   }
 
@@ -378,19 +546,40 @@ const handlePendingPin = async ({ phoneNumber, user, text }) => {
   return true;
 };
 
-const processMessage = async (phoneNumber, whatsappName, text) => {
+const processMessage = async (phoneNumber, whatsappName, text, interactionId) => {
   const user = await resolveUser(phoneNumber, whatsappName);
   if (await handlePendingPin({ phoneNumber, user, text })) return;
+  if (await handlePendingRoqquWallet({ phoneNumber, user, text })) return;
   if (await handlePendingFlow({ phoneNumber, user, text })) return;
   if (await handleGetStartedReply({ phoneNumber, user, text })) return;
 
   const normalized = String(text || '').trim().toLowerCase();
 
+  if (interactionId === WALLET_CREATE_BUTTON || ['create wallet', 'create my wallet', 'get started'].includes(normalized)) {
+    await sendWalletAssetPicker(phoneNumber);
+    return;
+  }
+  if (await createSelectedWallet({ phoneNumber, user, interactionId })) return;
+
+  const existingWallet = user.walletId
+    ? await prisma.wallet.findUnique({ where: { userId: user.id } })
+    : null;
+  if (existingWallet && !user.pinHash && user.registrationToken) {
+    const url = `${config.landing.baseUrl.replace(/\/$/, '')}/onboard?token=${user.registrationToken}`;
+    await sendTextMessage(phoneNumber, `Your wallet is created. Finish setting your payment PIN securely here: ${url}`);
+    return;
+  }
+
+  if (!existingWallet) {
+    await sendFirstWelcome({ phoneNumber, user });
+    return;
+  }
+
   // The escape hatches every "you need to finish setup" reply points at.
   // Without these the user is told to reply "setup"/"verify" and gets the
   // generic help line back.
   if (['setup', 'set up', 'verify', 'onboard', 'register'].includes(normalized)) {
-    await sendRegistrationLink({ phoneNumber, user });
+    await sendWalletAssetPicker(phoneNumber);
     return;
   }
 
@@ -432,6 +621,10 @@ const processMessage = async (phoneNumber, whatsappName, text) => {
   if (normalized.includes('balance')) {
     try {
       const wallet = await walletService.createOrGetWallet({ user });
+      if (wallet.primaryChain !== 'lisk') {
+        await sendTextMessage(phoneNumber, 'Balance checks are not enabled for this wallet network yet.');
+        return;
+      }
       let entries;
       try {
         const tokens = await walletService.tokenBalances({ wallet });
@@ -465,7 +658,9 @@ const processMessage = async (phoneNumber, whatsappName, text) => {
   if (normalized.includes('address') || normalized === 'wallet') {
     const wallet = await walletService.createOrGetWallet({ user });
     const addr = wallet.address || wallet.publicKey;
-    const link = config.lisk.explorerBaseUrl ? `\nView on explorer: ${config.lisk.explorerBaseUrl}/address/${addr}` : '';
+    const link = wallet.primaryChain === 'lisk' && config.lisk.explorerBaseUrl
+      ? `\nView on explorer: ${config.lisk.explorerBaseUrl}/address/${addr}`
+      : '';
     await sendTextMessage(phoneNumber, `Your SendAm wallet address:\n${addr}${link}`);
     return;
   }

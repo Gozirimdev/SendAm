@@ -2,6 +2,7 @@ const { isValidName, isValidPin } = require('../utils/validators');
 const { sendSuccess, sendError } = require('../utils/response');
 const onboardingService = require('../onboarding/onboarding.service');
 const webauthnService = require('../onboarding/webauthn.service');
+const prisma = require('../common/prisma');
 
 // GET /api/onboarding/:token — the browser form's initial load. Only ever
 // returns display-safe fields (name to prefill, nothing else about the
@@ -11,7 +12,8 @@ const getOnboarding = async (req, res, next) => {
     const user = await onboardingService.findByRegistrationToken(req.params.token);
     if (!user) return sendError(res, 'This link is invalid or has expired.', 410);
 
-    return sendSuccess(res, { name: user.preferredName || '' }, 'Link is valid');
+    const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
+    return sendSuccess(res, { name: user.preferredName || '', walletExists: Boolean(wallet) }, 'Link is valid');
   } catch (error) {
     next(error);
   }
@@ -82,9 +84,8 @@ const postWebauthnRegister = async (req, res, next) => {
   }
 };
 
-// POST /api/onboarding/:token/wallet — the "Create Wallet" button. Only
-// reachable once step 1 (postOnboarding) has completed; provisions the
-// wallet, burns the token, and sends the WhatsApp confirmation.
+// POST /api/onboarding/:token/wallet — finalizes PIN/terms setup for the
+// wallet already created from the WhatsApp asset picker and burns the token.
 const postCreateWallet = async (req, res, next) => {
   try {
     const result = await onboardingService.provisionWallet({ token: req.params.token });

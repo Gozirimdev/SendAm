@@ -28,6 +28,7 @@ export default function Onboard() {
   const [error, setError] = useState('');
   const [passkeyError, setPasskeyError] = useState('');
   const [walletAddress, setWalletAddress] = useState('');
+  const [walletExists, setWalletExists] = useState(false);
 
   const passkeySupported = typeof window !== 'undefined' && browserSupportsWebAuthn();
 
@@ -44,7 +45,9 @@ export default function Onboard() {
           return;
         }
         setName(body.data?.name || '');
-        setStatus('setup');
+        const hasWallet = Boolean(body.data?.walletExists);
+        setWalletExists(hasWallet);
+        setStatus(hasWallet ? 'setup' : 'walletRequired');
       })
       .catch(() => {
         if (!cancelled) setStatus('invalid');
@@ -157,12 +160,26 @@ export default function Onboard() {
     );
   }
 
+  if (status === 'walletRequired') {
+    return (
+      <div className="min-h-[70vh] flex flex-col items-center justify-center text-center px-4">
+        <h2 className="text-3xl font-bold text-dark mb-4">Choose a wallet in WhatsApp first</h2>
+        <p className="text-gray-500 mb-8 max-w-md">
+          Return to your SendAm chat, tap “Create wallet”, and choose an asset and network. Then reopen the PIN setup link.
+        </p>
+        <Link to="/" className="bg-primary hover:bg-accent text-white px-6 py-3 rounded-lg font-medium transition-colors">
+          Return Home
+        </Link>
+      </div>
+    );
+  }
+
   if (status === 'done') {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center text-center px-4">
         <h2 className="text-3xl font-bold text-dark mb-4">You're all set 🎉</h2>
         <p className="text-gray-500 mb-2 max-w-md">
-          Your SendAm wallet is ready. Head back to WhatsApp to send or receive money.
+          Your wallet and payment PIN are set. Deposits and transfers for this network are not enabled yet; please do not send funds to the address.
         </p>
         {walletAddress && (
           <p className="text-sm text-gray-400 mb-8 break-all max-w-md">Wallet: {walletAddress}</p>
@@ -175,9 +192,9 @@ export default function Onboard() {
     return (
       <div className="min-h-[70vh] flex items-center justify-center px-4 py-12">
         <div className="w-full max-w-md bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center">
-          <h1 className="text-2xl font-bold text-dark mb-2">Ready to create your wallet</h1>
+          <h1 className="text-2xl font-bold text-dark mb-2">{walletExists ? 'Finish setting up your wallet' : 'Ready to create your wallet'}</h1>
           <p className="text-gray-500 mb-1">PIN set{passkeyRegistered ? ' · Passkey enabled' : ''}.</p>
-          <p className="text-gray-500 mb-6">Click below to activate your SendAm wallet.</p>
+          <p className="text-gray-500 mb-6">{walletExists ? 'Your address is already created. Complete setup to activate payments.' : 'Click below to create your SendAm wallet.'}</p>
 
           {error && <p className="text-red-600 text-sm mb-4">{error}</p>}
 
@@ -187,7 +204,7 @@ export default function Onboard() {
             disabled={status === 'creating'}
             className="w-full bg-primary hover:bg-accent disabled:opacity-60 text-white px-6 py-3 rounded-lg font-medium transition-colors"
           >
-            {status === 'creating' ? 'Creating your wallet…' : 'Create Wallet'}
+            {status === 'creating' ? (walletExists ? 'Finishing setup…' : 'Creating your wallet…') : (walletExists ? 'Finish setup' : 'Create Wallet')}
           </button>
         </div>
       </div>

@@ -17,6 +17,9 @@ class AIClient {
       if (providerName === 'anthropic') {
         const AnthropicProvider = require('./providers/anthropic.provider');
         this.provider = new AnthropicProvider();
+      } else if (providerName === 'bedrock') {
+        const BedrockProvider = require('./providers/bedrock.provider');
+        this.provider = new BedrockProvider();
       } else {
         throw new Error(`Unknown AI provider: ${providerName}`);
       }
