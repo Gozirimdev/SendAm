@@ -1,5 +1,4 @@
 const prisma = require('../common/prisma');
-const walletService = require('../account/account.service');
 const { sendTextMessage } = require('../services/whatsapp.service');
 const { hashPin } = require('../compliance/pin.service');
 const config = require('../config/env');
@@ -43,16 +42,22 @@ const saveSetup = async ({ token, name, acceptedTerms, pin }) => {
   return { user: updated };
 };
 
-// Step 2 ("Create Wallet" button): re-checks the token, requires step 1 to
-// already be done, then provisions the wallet, burns the token so the link
-// can't be replayed, and only now sends the WhatsApp confirmation — the
-// notification the user asked for should fire once the wallet actually
-// exists, not before.
+// Final setup step: the selected wallet is provisioned from WhatsApp first;
+// this step verifies the user accepted the terms and set a PIN, then burns
+// the token so it cannot be replayed.
 const provisionWallet = async ({ token }) => {
   const user = await findByRegistrationToken(token);
   if (!user) return null;
   if (!user.termsAcceptedAt || !user.pinHash) {
-    throw new Error('Finish setting up your PIN and accepting the terms before creating a wallet.');
+    throw new Error('Finish setting up your PIN and accepting the terms to activate your wallet.');
+  }
+
+  // WhatsApp onboarding now provisions the selected network before asking the
+  // user to set a PIN. Never fall back to the historical default chain here:
+  // an old or replayed setup link must not silently create a Lisk wallet.
+  const existingWallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
+  if (!existingWallet) {
+    throw new Error('Choose and create a wallet from WhatsApp before finishing setup.');
   }
 
   const updated = await prisma.user.update({
@@ -85,12 +90,12 @@ const provisionWallet = async ({ token }) => {
     });
   }
 
-  const wallet = await walletService.createOrGetWallet({ user: updated });
+  const wallet = existingWallet;
   const hasPasskey = Boolean(await prisma.webauthnCredential.findFirst({ where: { userId: updated.id } }));
 
   await sendTextMessage(
     updated.phoneNumber,
-    `You're all set${updated.preferredName ? `, ${updated.preferredName}` : ''}! Your wallet's ready:\n${wallet.address}\n\nPIN set${hasPasskey ? ' and passkey enabled' : ''}. Send "balance" to check your funds, "receive" to get this address again, or just tell me who to send money to.`
+    `You're all set${updated.preferredName ? `, ${updated.preferredName}` : ''}! Your wallet address is ready:\n${wallet.address}\n\nPayment PIN set${hasPasskey ? ' and passkey enabled' : ''}. Deposits and transfers are not enabled for this network yet, so please do not send funds to this address. We’ll let you know when funding is available.`
   );
 
   return { user: updated, wallet };

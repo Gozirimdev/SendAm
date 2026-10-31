@@ -92,15 +92,23 @@ module.exports = {
     // real cold-start-sized timeout. See sendamAi.client.js for the default.
     timeoutMs: Number(process.env.SENDAM_AI_TIMEOUT_MS) || 30000,
   },
-  // AI Chatbot configuration (conversational AI, separate from intent decoder above)
+  // Conversational response provider, separate from the intent decoder above.
   ai: {
-    provider: process.env.AI_PROVIDER || 'anthropic',
+    provider: process.env.AI_PROVIDER || 'bedrock',
     model: process.env.AI_MODEL || 'claude-sonnet-4-0',
     anthropicApiKey: process.env.ANTHROPIC_API_KEY,
+    bedrockBearerToken: process.env.AWS_BEARER_TOKEN_BEDROCK,
+    bedrockRegion: process.env.AWS_REGION || 'us-east-1',
+    bedrockModelId: process.env.BEDROCK_MODEL_ID || 'us.amazon.nova-lite-v1:0',
     openAiApiKey: process.env.OPENAI_API_KEY,
     maxTokens: Number(process.env.AI_MAX_TOKENS) || 2048,
     conversationTtlSec: Number(process.env.AI_CONVERSATION_TTL_SEC) || 1800,
     maxContextMessages: Number(process.env.AI_MAX_CONTEXT_MESSAGES) || 20,
+  },
+  roqqu: {
+    apiKey: process.env.ROQQU_API_KEY,
+    // Test mode is the safe default. Set ROQQU_MODE=live only with the live key.
+    mode: String(process.env.ROQQU_MODE || 'test').toLowerCase() === 'live' ? 'live' : 'test',
   },
   lisk: {
     chainId: process.env.LISK_CHAIN_ID || 'lisk',

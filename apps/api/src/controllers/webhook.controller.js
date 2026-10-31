@@ -31,7 +31,7 @@ const handleIncomingMessage = async (req, res) => {
       logger.info('Webhook had no inbound message payload');
       return;
     }
-    if (!['text', 'audio', 'voice'].includes(message.type)) {
+    if (!['text', 'audio', 'voice', 'interactive'].includes(message.type)) {
       logger.info(`Ignoring unsupported WhatsApp message type: ${message.type}`);
       return;
     }
@@ -72,6 +72,8 @@ const handleIncomingMessage = async (req, res) => {
       from,
       whatsappName,
       text: message.text?.body,
+      interactionId: message.interactive?.button_reply?.id || message.interactive?.list_reply?.id,
+      interactionTitle: message.interactive?.button_reply?.title || message.interactive?.list_reply?.title,
       mediaId: message.audio?.id || message.voice?.id,
       messageType: message.type,
       whatsappMessageId: message.id,

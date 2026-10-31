@@ -34,9 +34,13 @@ src/
 
 This service holds **no wallet signing keys**. They are generated, stored, and used only inside the private custody service, which this API reaches over HMAC-authenticated HTTP (`src/custody/custody.client.js`). The API learns an address and a transaction hash; it has no key material and no way to decrypt any.
 
-`src/account/account.service.js` maps a SendAm user to an address and is the only surface that asks custody to provision or move funds. `src/chain/lisk.reader.js` handles everything that needs no key — balances, token listings, transfer preflight, health — against public endpoints.
+`src/account/account.service.js` maps a SendAm user to an address. Wallet creation can use the private custody service or Roqqu API Services (RAS). RAS customer-wallet creation requires the customer's first name, last name, and email. Current balance reads, payment preflight, deposit crediting, and settlement are not wired for RAS wallets; newly created RAS addresses must not receive funds until those paths are implemented.
 
 Wallet provisioning is lazy and idempotent on the user id, so it is safe to call on any message: concurrent requests for one user converge on a single wallet.
+
+### WhatsApp wallet onboarding
+
+First-time users receive a deterministic welcome reply and a **Create wallet** button without calling an AI provider. The button opens available custody and RAS network options. RAS networks are filtered to those marked active and wallet-generation-enabled by Roqqu. The user supplies first name, last name, and email before a RAS address is created. `ROQQU_MODE` defaults to `test`; use the matching Test API key in `ROQQU_API_KEY`. Set `ROQQU_MODE=live` only with a Live key after testing. RAS documents USDC on Base (not USDC on Ethereum). After address creation, the user receives a secure PIN/terms setup link. Deposits and transfers stay disabled in SendAm until its receive, balance, and settlement paths are implemented.
 
 ## Queues
 
@@ -60,6 +64,28 @@ YELLOW_CARD_API_KEY=
 PAYCHANT_API_KEY=
 EXCHANGERATE_API_KEY=
 ```
+
+### WhatsApp conversational AI
+
+The conversational AI provider generates replies to ordinary WhatsApp messages
+and can call account tools when it needs live user data. Structured payment
+confirmation and PIN handling remain in the backend's guarded payment flow.
+Payment intent classification remains a separate service. The default response
+provider is Amazon Bedrock with Nova Lite. Configure these in the API host
+environment, not in the landing or admin frontend:
+
+```text
+AI_PROVIDER=bedrock
+AWS_REGION=us-east-1
+BEDROCK_MODEL_ID=us.amazon.nova-lite-v1:0
+AWS_BEARER_TOKEN_BEDROCK=<secret>
+```
+
+Keep the bearer token in Render's secret environment variables. `GET
+/health/features` reports whether the selected conversational AI provider has
+credentials configured, without returning the credential itself. Conversation
+history requires Redis; without Redis, replies still work but context is not
+retained between messages.
 
 ## Tech Stack
 

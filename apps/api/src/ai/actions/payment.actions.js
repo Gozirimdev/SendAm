@@ -60,6 +60,12 @@ const prepareTransfer = {
           error: 'You don\'t have a SendAm wallet yet. Reply "setup" to create one.',
         };
       }
+      if (wallet.primaryChain !== 'lisk') {
+        return {
+          success: false,
+          error: 'Payments are not enabled for this wallet network yet.',
+        };
+      }
 
       // Resolve recipient
       const recipient = await resolveDestination({ user, recipient: args.recipient });

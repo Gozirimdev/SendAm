@@ -6,7 +6,7 @@ const logger = require('../utils/logger');
 
 const registerWhatsAppJobs = () => {
   registerProcessor('whatsapp-inbound', async (job) => {
-    const { from, whatsappName, text, mediaId, messageType, whatsappMessageId } = job.data;
+    const { from, whatsappName, text, interactionId, mediaId, messageType, whatsappMessageId } = job.data;
     logger.info(`Processing WhatsApp ${messageType} job from ${from}`);
 
     try {
@@ -15,7 +15,7 @@ const registerWhatsAppJobs = () => {
         return;
       }
 
-      await processMessage(from, whatsappName, text);
+      await processMessage(from, whatsappName, text || job.data.interactionTitle, interactionId);
     } catch (error) {
       // Backstop against the failure mode that made the bot look dead: an
       // unhandled throw anywhere in message handling used to unwind the job

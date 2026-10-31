@@ -58,6 +58,9 @@ const executePayment = async ({
     destinationCountry,
   });
   const wallet = await walletService.createOrGetWallet({ user: senderUser });
+  if (wallet.primaryChain !== 'lisk') {
+    throw new Error('Payments are not enabled for this wallet network.');
+  }
   const quote = await createQuote({
     userId: senderUser.id,
     sourceCurrency: asset,

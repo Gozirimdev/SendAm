@@ -50,6 +50,42 @@ const sendTextMessage = async (to, body) =>
     'text message'
   );
 
+// WhatsApp list messages provide a compact picker for onboarding assets. The
+// reply carries a stable row id, which the webhook passes to the assistant.
+const sendListMessage = async (to, { bodyText, buttonText = 'Choose', sections }) =>
+  postMessage(
+    {
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to,
+      type: 'interactive',
+      interactive: {
+        type: 'list',
+        body: { text: bodyText },
+        action: { button: buttonText, sections },
+      },
+    },
+    'list message'
+  );
+
+const sendReplyButtons = async (to, { bodyText, buttons }) =>
+  postMessage(
+    {
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to,
+      type: 'interactive',
+      interactive: {
+        type: 'button',
+        body: { text: bodyText },
+        action: {
+          buttons: buttons.map(({ id, title }) => ({ type: 'reply', reply: { id, title } })),
+        },
+      },
+    },
+    'reply button message'
+  );
+
 /**
  * Sends an interactive Flow message — the button that opens a native form
  * inside WhatsApp. Used for PIN entry so the PIN is never typed into the chat
@@ -114,6 +150,8 @@ const checkHealth = async () => {
 
 module.exports = {
   sendTextMessage,
+  sendListMessage,
+  sendReplyButtons,
   sendFlowMessage,
   configured,
   checkHealth,

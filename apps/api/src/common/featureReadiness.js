@@ -3,6 +3,27 @@ const flowCrypto = require('../whatsapp/flow.crypto');
 const faucet = require('../faucet/faucet.service');
 const whatsappService = require('../services/whatsapp.service');
 
+const aiReadiness = () => {
+  const provider = config.ai.provider;
+  const configured = provider === 'bedrock'
+    ? Boolean(config.ai.bedrockBearerToken)
+    : provider === 'anthropic'
+      ? Boolean(config.ai.anthropicApiKey)
+      : false;
+
+  return configured
+    ? { ready: true, provider }
+    : {
+        ready: false,
+        provider,
+        reason: provider === 'bedrock'
+          ? 'AWS_BEARER_TOKEN_BEDROCK is not set.'
+          : provider === 'anthropic'
+            ? 'ANTHROPIC_API_KEY is not set.'
+            : `Unsupported AI_PROVIDER: ${provider}.`,
+      };
+};
+
 // One place that answers "is this feature actually going to work, and if not
 // why", for every feature whose absence is otherwise silent.
 //
@@ -22,6 +43,12 @@ const readiness = () => ({
         ready: false,
         reason: 'WHATSAPP_TOKEN / WHATSAPP_PHONE_NUMBER_ID are not set — every outbound reply is dropped silently.',
       },
+
+  conversationalAi: aiReadiness(),
+
+  roqqu: config.roqqu.apiKey
+    ? { ready: true }
+    : { ready: false, reason: 'ROQQU_API_KEY is not set.' },
 
   securePinEntry: flowCrypto.configured()
     ? { ready: true }
