@@ -5,6 +5,30 @@ const systemPrompt = require('./prompts/system');
 const logger = require('../utils/logger');
 const { writeAuditLog } = require('../common/audit.service');
 
+// Models can occasionally return internal tags, Markdown, or template tokens.
+// Keep those out of WhatsApp even when the prompt is ignored.
+const cleanWhatsAppReply = (value, user) => {
+  let reply = String(value || '')
+    .replace(/<(thinking|analysis|reasoning)>[\s\S]*?(?:<\/\1>|$)/gi, '')
+    .replace(/\[(?:user'?s?\s+)?display\s+name\]/gi, user?.preferredName || user?.whatsappName || '')
+    .replace(/\[(?:name|your name|recipient name)\]/gi, '')
+    .replace(/\{\{?[^{}\n]+\}?\}/g, '')
+    .replace(/^\s{0,3}#{1,6}\s*/gm, '')
+    .replace(/^\s*>\s?/gm, '')
+    .replace(/^\s*[-*+]\s+/gm, '• ')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '$1 ($2)')
+    .replace(/```[\w-]*\n?|```|`/g, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/__(.*?)__/g, '$1')
+    .replace(/(^|\s)[*_~]([^\n]*?)[*_~](?=\s|$)/g, '$1$2')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  // A stray opener should not leak if a model emits a malformed reasoning tag.
+  reply = reply.replace(/<\/?(?:thinking|analysis|reasoning)>/gi, '').trim();
+  return reply || "Sorry, I couldn't put together a clear reply. Could you ask me another way?";
+};
+
 /**
  * Conversation Service - Main orchestrator for AI conversations
  */
@@ -73,6 +97,8 @@ class ConversationService {
           initialResponse: response.content,
         });
       }
+
+      finalResponse = cleanWhatsAppReply(finalResponse, user);
 
       // Add assistant response to context
       await contextManager.add(phoneNumber, {
@@ -161,11 +187,11 @@ class ConversationService {
           maxTokens: 2048,
         });
 
-        return followUp.content;
+        return cleanWhatsAppReply(followUp.content, user);
       } catch (error) {
         logger.error('Failed to get follow-up response after tool calls:', error);
         // Return the tool results directly formatted as text
-        return this.formatToolResultsAsText(results);
+        return cleanWhatsAppReply(this.formatToolResultsAsText(results), user);
       }
     }
 
