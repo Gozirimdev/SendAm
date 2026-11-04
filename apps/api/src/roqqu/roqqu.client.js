@@ -31,8 +31,8 @@ const request = async (path, options = {}) => {
       ...options,
       headers: {
         [authHeader]: config.roqqu.apiKey,
+        'Content-Type': 'application/json',
         Accept: 'application/json',
-        'User-Agent': 'SendAm/1.0',
         ...(options.headers || {}),
       },
     });
@@ -86,14 +86,14 @@ const generateWallet = async ({ network, customer }) => {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     // Match Roqqu's Postman example exactly: network first, then `customer`
-    // as a JSON-encoded string with email, first_name, and last_name in order.
+    // as a JSON object with email, first_name, and last_name.
     data: {
       network: normalizedNetwork,
-      customer: JSON.stringify({
+      customer: {
         email: customer.email,
         first_name: customer.first_name,
         last_name: customer.last_name,
-      }),
+      },
     },
   });
   const address = data?.data?.address;
