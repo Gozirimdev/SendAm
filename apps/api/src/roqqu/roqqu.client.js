@@ -61,6 +61,9 @@ const getAvailableWalletNetworks = async () => {
     .filter(Boolean);
 };
 
+const getSupportedWalletNetworks = () =>
+  Object.entries(NETWORKS).map(([network, details]) => ({ network, ...details }));
+
 // RAS creates an address for each customer/network pair. Customer details are
 // supplied by the user during onboarding and are not persisted by SendAm here.
 const generateWallet = async ({ network, customer }) => {
@@ -96,4 +99,4 @@ const getPrices = async () => {
   return data?.data ?? data;
 };
 
-module.exports = { getAvailableWalletNetworks, generateWallet, getPrices };
+module.exports = { getAvailableWalletNetworks, getSupportedWalletNetworks, generateWallet, getPrices };

@@ -190,9 +190,14 @@ const sendWalletAssetPicker = async (phoneNumber) => {
       }
     } catch (error) {
       logger.warn(`Could not load Roqqu wallet networks: ${error.message}`);
-      if (rows.length === 0) {
-        await sendTextMessage(phoneNumber, 'I could not load wallet options from Roqqu right now. Please try again shortly.');
-        return;
+      // Keep onboarding interactive during a temporary network-list outage.
+      // The selected network is still validated by Roqqu when we generate it.
+      for (const network of roqqu.getSupportedWalletNetworks()) {
+        rows.push({
+          id: `sendam_ras_${network.network}`,
+          title: network.label,
+          description: 'Check availability when creating this wallet',
+        });
       }
     }
   }
@@ -219,8 +224,7 @@ const createRoqquWallet = async ({ phoneNumber, user, network, customer }) => {
   let selection;
   let wallet;
   try {
-    const networks = await roqqu.getAvailableWalletNetworks();
-    selection = networks.find((item) => item.network === network);
+    selection = roqqu.getSupportedWalletNetworks().find((item) => item.network === network);
     if (!selection) throw new Error('That Roqqu network is not currently enabled for wallet generation.');
     wallet = await walletService.createOrGetWallet({
       user,
@@ -240,8 +244,7 @@ const createRoqquWallet = async ({ phoneNumber, user, network, customer }) => {
 const createSelectedWallet = async ({ phoneNumber, user, interactionId }) => {
   if (typeof interactionId === 'string' && interactionId.startsWith('sendam_ras_')) {
     const network = interactionId.slice('sendam_ras_'.length);
-    const networks = await roqqu.getAvailableWalletNetworks().catch(() => []);
-    const selection = networks.find((item) => item.network === network);
+    const selection = roqqu.getSupportedWalletNetworks().find((item) => item.network === network);
     if (!selection) {
       await sendTextMessage(phoneNumber, 'That Roqqu network is not currently available. Please open the wallet options again.');
       return true;
@@ -557,6 +560,16 @@ const handlePendingPin = async ({ phoneNumber, user, text }) => {
 
 const processMessage = async (phoneNumber, whatsappName, text, interactionId) => {
   const user = await resolveUser(phoneNumber, whatsappName);
+
+  // Handle WhatsApp interactive replies before pending text-entry flows so a
+  // button click always performs its own action instead of being parsed as a
+  // name, PIN, or wallet-customer response.
+  if (interactionId === WALLET_CREATE_BUTTON) {
+    await sendWalletAssetPicker(phoneNumber);
+    return;
+  }
+  if (await createSelectedWallet({ phoneNumber, user, interactionId })) return;
+
   if (await handlePendingPin({ phoneNumber, user, text })) return;
   if (await handlePendingRoqquWallet({ phoneNumber, user, text })) return;
   if (await handlePendingFlow({ phoneNumber, user, text })) return;
@@ -564,15 +577,22 @@ const processMessage = async (phoneNumber, whatsappName, text, interactionId) =>
 
   const normalized = String(text || '').trim().toLowerCase();
 
-  if (interactionId === WALLET_CREATE_BUTTON || ['create wallet', 'create my wallet', 'get started'].includes(normalized)) {
+  if (['create wallet', 'create my wallet', 'get started', 'generate a wallet for me', 'generate wallet'].includes(normalized)) {
     await sendWalletAssetPicker(phoneNumber);
     return;
   }
-  if (await createSelectedWallet({ phoneNumber, user, interactionId })) return;
 
   const existingWallet = user.walletId
     ? await prisma.wallet.findUnique({ where: { userId: user.id } })
     : null;
+
+  // A returning user who has not created a wallet yet should still receive
+  // the WhatsApp onboarding button when they greet SendAm.
+  if (!existingWallet && /^(hi|hello|hey|good morning|good afternoon|good evening)[!. ]*$/i.test(normalized)) {
+    await sendFirstWelcome({ phoneNumber, user });
+    return;
+  }
+
   if (existingWallet && !user.pinHash && user.registrationToken) {
     const url = `${config.landing.baseUrl.replace(/\/$/, '')}/onboard?token=${user.registrationToken}`;
     await sendTextMessage(phoneNumber, `Your wallet is created. Finish setting your payment PIN securely here: ${url}`);
@@ -665,6 +685,10 @@ const processMessage = async (phoneNumber, whatsappName, text, interactionId) =>
 
   // Checked before `receive` so "receive address" resolves to the address reply.
   if (normalized.includes('address') || normalized === 'wallet') {
+    if (!existingWallet) {
+      await sendWalletAssetPicker(phoneNumber);
+      return;
+    }
     const wallet = await walletService.createOrGetWallet({ user });
     const addr = wallet.address || wallet.publicKey;
     const link = wallet.primaryChain === 'lisk' && config.lisk.explorerBaseUrl
