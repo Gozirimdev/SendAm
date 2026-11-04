@@ -28,7 +28,10 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
   // Roqqu RAS wallet generation has no documented idempotency key. Serialize
   // first-time provisioning per user so double taps do not create duplicates.
   const wallet = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${owner.id}))`;
+    // pg_advisory_xact_lock returns PostgreSQL `void`, which Prisma cannot
+    // deserialize from $queryRaw. Cast it to a supported scalar while still
+    // acquiring the transaction-scoped lock before provisioning the address.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${owner.id}))::text AS lock_result`;
     const raced = await tx.wallet.findUnique({ where: { userId: owner.id } });
     if (raced) return raced;
 
