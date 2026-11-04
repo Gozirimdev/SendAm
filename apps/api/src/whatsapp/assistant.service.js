@@ -259,7 +259,7 @@ const createSelectedWallet = async ({ phoneNumber, user, interactionId }) => {
     });
     await sendTextMessage(
       phoneNumber,
-      `To create your ${selection.label} wallet with Roqqu, send your details in this format:\nFirst name | Last name | email@example.com\n\nReply CANCEL to stop.`
+      `To create your ${selection.label} wallet with Roqqu, send your details in this format:\nemail@example.com | First name | Last name\n\nReply CANCEL to stop.`
     );
     return true;
   }
@@ -361,10 +361,14 @@ const handlePendingRoqquWallet = async ({ phoneNumber, user, text }) => {
   }
 
   const parts = String(text || '').split('|').map((part) => part.trim());
-  const [firstName, lastName, email] = parts;
-  const validEmail = typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  if (parts.length !== 3 || !isValidName(firstName) || !isValidName(lastName) || !validEmail) {
-    await sendTextMessage(phoneNumber, 'Please send all three details in this format:\nFirst name | Last name | email@example.com\n\nReply CANCEL to stop.');
+  const isEmail = (value) => typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+  // Prefer the same field order as Roqqu's request example (email, first name,
+  // last name), while continuing to accept the previous first/last/email order.
+  const [email, firstName, lastName] = parts.length === 3 && isEmail(parts[0])
+    ? parts
+    : [parts[2], parts[0], parts[1]];
+  if (parts.length !== 3 || !isValidName(firstName) || !isValidName(lastName) || !isEmail(email)) {
+    await sendTextMessage(phoneNumber, 'Please send all three details in this format:\nemail@example.com | First name | Last name\n\nReply CANCEL to stop.');
     return true;
   }
 

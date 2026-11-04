@@ -22,6 +22,7 @@ const requireApiKey = () => {
 const request = async (path, options = {}) => {
   requireApiKey();
   const authHeader = config.roqqu.mode === 'live' ? 'x-api-key' : 'x-staging-api-key';
+
   try {
     const { data } = await axios({
       baseURL: BASE_URL,
@@ -31,6 +32,7 @@ const request = async (path, options = {}) => {
       headers: {
         [authHeader]: config.roqqu.apiKey,
         Accept: 'application/json',
+        'User-Agent': 'SendAm/1.0',
         ...(options.headers || {}),
       },
     });
@@ -40,6 +42,13 @@ const request = async (path, options = {}) => {
     return data;
   } catch (error) {
     const message = error.response?.data?.message || error.message;
+    const statusCode = error.response?.status;
+    console.error('[Roqqu] Request failed:', {
+      path,
+      statusCode,
+      message,
+      responseData: error.response?.data,
+    });
     throw new Error(`Roqqu RAS request failed: ${message}`);
   }
 };
@@ -76,8 +85,8 @@ const generateWallet = async ({ network, customer }) => {
   const data = await request('/wallets/generate-wallet', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    // The RAS example sends customer as a JSON-encoded string. The API also
-    // accepts an object, but matching the example avoids parser differences.
+    // Match Roqqu's Postman example exactly: network first, then `customer`
+    // as a JSON-encoded string with email, first_name, and last_name in order.
     data: {
       network: normalizedNetwork,
       customer: JSON.stringify({
