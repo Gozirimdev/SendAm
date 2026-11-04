@@ -45,7 +45,12 @@ const request = async (path, options = {}) => {
 };
 
 const getAvailableWalletNetworks = async () => {
-  const data = await request('/wallets/get-all-networks', { method: 'POST' });
+  // Roqqu documents this POST without a JSON body and with form-urlencoded
+  // content type. Keep the documented wire format explicit for Axios.
+  const data = await request('/wallets/get-all-networks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  });
   const networks = Array.isArray(data?.data) ? data.data : [];
   return networks
     .filter((network) => Number(network.status) === 1 && Number(network.generate) === 1)
@@ -67,7 +72,17 @@ const generateWallet = async ({ network, customer }) => {
 
   const data = await request('/wallets/generate-wallet', {
     method: 'POST',
-    data: { network: normalizedNetwork, customer },
+    headers: { 'Content-Type': 'application/json' },
+    // The RAS example sends customer as a JSON-encoded string. The API also
+    // accepts an object, but matching the example avoids parser differences.
+    data: {
+      network: normalizedNetwork,
+      customer: JSON.stringify({
+        email: customer.email,
+        first_name: customer.first_name,
+        last_name: customer.last_name,
+      }),
+    },
   });
   const address = data?.data?.address;
   if (!address) throw new Error('Roqqu did not return a wallet address.');
