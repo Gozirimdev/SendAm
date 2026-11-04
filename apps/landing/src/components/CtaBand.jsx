@@ -10,11 +10,10 @@ export default function CtaBand() {
           className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-primary/20 blur-3xl"
         />
         <h2 className="relative text-3xl font-bold tracking-tight text-white sm:text-4xl">
-          Try your first transfer in 60 seconds
+          Start your SendAm setup on WhatsApp
         </h2>
         <p className="relative mx-auto mt-4 max-w-xl text-slate-300">
-          It's free on testnet. Send one message and watch an on-chain payment
-          settle in seconds.
+          Follow the wallet setup prompts and ask SendAm for help in the chat. Wallet options and available actions depend on the providers and networks currently enabled.
         </p>
         <a
           href={whatsappUrl('create wallet')}

@@ -1,35 +1,35 @@
-import { Wallet, Mic, ShieldCheck, MapPin, ArrowLeftRight, Network } from 'lucide-react';
+import { Bot, ListChecks, Wallet, KeyRound, ShieldCheck, CircleHelp } from 'lucide-react';
 
 const features = [
   {
-    title: 'Phone number wallet',
-    desc: 'Every WhatsApp number maps to a managed wallet, with no seed phrase or browser extension.',
+    title: 'Conversational AI in WhatsApp',
+    desc: 'Ask questions in your own words and get a short, helpful reply in the chat.',
+    icon: Bot,
+  },
+  {
+    title: 'Guided wallet setup',
+    desc: 'New users get a welcome and a Create wallet button to begin setup.',
+    icon: ListChecks,
+  },
+  {
+    title: 'Choose an available network',
+    desc: 'See the asset and network options currently enabled for SendAm.',
     icon: Wallet,
   },
   {
-    title: 'Voice-to-cash',
-    desc: 'Send a voice note, confirm with PIN, and SendAm turns the intent into a payment.',
-    icon: Mic,
+    title: 'Wallet address creation',
+    desc: 'SendAm requests an address from the selected wallet provider after required details are provided.',
+    icon: KeyRound,
   },
   {
-    title: 'Protected escrow',
-    desc: 'Lock funds, release on approval, refund after timeout, or escalate to an arbiter.',
+    title: 'Secure PIN setup',
+    desc: 'After address creation, continue to the secure setup link to set your payment PIN.',
     icon: ShieldCheck,
   },
   {
-    title: 'Nearby cash-out',
-    desc: 'Find verified agents for local cash-out while the backend handles ramp settlement.',
-    icon: MapPin,
-  },
-  {
-    title: 'Cross-border transfers',
-    desc: 'Payments can move through corridor rails when a route needs international settlement.',
-    icon: ArrowLeftRight,
-  },
-  {
-    title: 'Blockchain settlement',
-    desc: 'Fast and cost-effective settlement on Ethereum Layer 2 infrastructure for all payment routes.',
-    icon: Network,
+    title: 'Clear transfer status',
+    desc: 'SendAm tells you when deposits or transfers are unavailable. Do not send funds until the selected network is enabled.',
+    icon: CircleHelp,
   },
 ];
 
@@ -38,10 +38,10 @@ export default function Features() {
     <section id="features" className="container mx-auto px-4 py-16 sm:px-6 lg:py-24">
       <div className="mx-auto mb-12 max-w-2xl text-center">
         <h2 className="text-3xl font-bold tracking-tight text-dark sm:text-4xl">
-          Payments that feel like chat
+          Start with a wallet, then chat with SendAm
         </h2>
         <p className="mt-4 text-slate-600">
-          SendAm hides the payment rails and gives users familiar WhatsApp flows.
+          SendAm welcomes new users, guides wallet setup, and answers questions in WhatsApp. Wallet choices depend on which providers and networks are enabled.
         </p>
       </div>
 

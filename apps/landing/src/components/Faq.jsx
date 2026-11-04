@@ -3,20 +3,24 @@ import { ChevronDown } from 'lucide-react';
 
 const faqs = [
   {
-    q: 'Do users need to understand crypto?',
-    a: 'No. Users interact through WhatsApp, phone numbers, contacts, receipts, and PINs. The blockchain settlement happens automatically in the background.',
+    q: 'What happens when I message SendAm for the first time?',
+    a: 'SendAm replies with a welcome message and a Create wallet button. You can start wallet setup from there, or send another message to ask the conversational assistant a question.',
   },
   {
-    q: 'Which blockchain does SendAm use?',
-    a: 'SendAm uses Lisk (an Ethereum L2) for blockchain settlement, providing fast and cost-effective transactions.',
+    q: 'Which assets and networks can I choose?',
+    a: 'The wallet menu shows the options currently enabled for SendAm. Roqqu options depend on the networks available to the configured Roqqu account. Only use an asset on its matching network.',
   },
   {
-    q: 'How are wallets managed?',
-    a: 'Every phone number maps to a managed wallet. Signing keys are held by a separate custody service, never by the app you interact with, ensuring maximum security.',
+    q: 'Can I deposit or transfer funds after creating an address?',
+    a: 'Deposits and transfers are not enabled for these wallet networks yet. SendAm warns you not to send funds to the address until those features are enabled.',
   },
   {
-    q: 'Is this production-ready today?',
-    a: 'SendAm is currently running on testnet for development and testing. Production deployment requires KYC provider integration, compliance review, and monitoring infrastructure.',
+    q: 'What details does Roqqu wallet setup need?',
+    a: 'For a Roqqu wallet, SendAm asks for your first name, last name, and email, then requests an address for the selected network. These details are sent to Roqqu for address creation.',
+  },
+  {
+    q: 'What can the conversational AI help with?',
+    a: 'You can ask questions in everyday language. The assistant explains SendAm and guides you through available setup steps. It does not mean payments or deposits are enabled.',
   },
 ];
 

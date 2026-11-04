@@ -1,21 +1,21 @@
 const steps = [
   {
     n: '1',
-    title: 'Chat or speak',
-    desc: 'Send a message or voice note for balance, payment, escrow, receipt, or cash-out.',
-    command: 'Send 25000 NGN to Ada',
+    title: 'Open SendAm on WhatsApp',
+    desc: 'First-time users receive a welcome message with a Create wallet button.',
+    command: 'Create wallet',
   },
   {
     n: '2',
-    title: 'Review the quote',
-    desc: 'SendAm shows the live rate, fees, recipient, and confirmation flow before funds move.',
-    command: 'Confirm with PIN',
+    title: 'Choose an available wallet option',
+    desc: 'Pick an asset and network from the options enabled for SendAm. Roqqu wallet setup asks for your first name, last name, and email.',
+    command: 'Choose asset',
   },
   {
     n: '3',
-    title: 'Settle automatically',
-    desc: 'The payment orchestrator routes through blockchain or fiat rails, showing you one clean receipt.',
-    command: 'Receipt ready',
+    title: 'Complete setup and ask questions',
+    desc: 'After the provider creates your address, use the secure link to set your payment PIN. Chat with SendAm’s AI for help. Deposits and transfers are not enabled for these networks yet.',
+    command: 'Set your payment PIN',
   },
 ];
 
@@ -28,7 +28,7 @@ export default function HowItWorks() {
             How it works
           </h2>
           <p className="mt-4 text-slate-600">
-            One WhatsApp experience, with routing, compliance, and settlement handled behind the scenes.
+            Start in WhatsApp, follow the wallet setup prompts, and ask the SendAm assistant when you need help.
           </p>
         </div>
 
@@ -43,9 +43,9 @@ export default function HowItWorks() {
               </div>
               <h3 className="mb-2 text-lg font-bold text-dark">{s.title}</h3>
               <p className="mb-4 text-sm leading-relaxed text-slate-600">{s.desc}</p>
-              <code className="inline-block rounded-lg bg-slate-900 px-3 py-1.5 font-mono text-xs text-emerald-300">
+              <span className="inline-block rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-emerald-300">
                 {s.command}
-              </code>
+              </span>
             </li>
           ))}
         </ol>

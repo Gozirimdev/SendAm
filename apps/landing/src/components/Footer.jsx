@@ -1,4 +1,4 @@
-import { ADMIN_URL, GITHUB_URL, LISK_URL, whatsappUrl } from '@/lib/links.js';
+import { ADMIN_URL, GITHUB_URL, whatsappUrl } from '@/lib/links.js';
 
 const columns = [
   {
@@ -29,7 +29,7 @@ export default function Footer() {
             <span>SendAm</span>
           </div>
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-500">
-            WhatsApp-first payments with blockchain settlement.
+            Guided wallet setup and conversational support in WhatsApp.
           </p>
           <a
             href={whatsappUrl('create wallet')}
@@ -69,7 +69,7 @@ export default function Footer() {
         <div className="container mx-auto flex flex-col gap-2 px-4 py-6 text-center text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:text-left">
           <p>&copy; {new Date().getFullYear()} SendAm. All rights reserved.</p>
           <p className="text-xs text-slate-400">
-            Currently on testnet — not for real-money use yet.
+            Deposits and transfers are not enabled for these wallet networks yet.
           </p>
         </div>
       </div>
