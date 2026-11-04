@@ -1,0 +1,332 @@
+const crypto = require('crypto');
+const walletService = require('../account/account.service');
+const { sendTextMessage, sendListMessage, sendReplyButtons } = require('../services/whatsapp.service');
+const prisma = require('../common/prisma');
+const logger = require('../utils/logger');
+const sendamAi = require('../sendamAi/sendamAi.client');
+const config = require('../config/env');
+const { isValidName } = require('../utils/validators');
+const custody = require('../custody/custody.client');
+const roqqu = require('../roqqu/roqqu.client');
+
+const PENDING_FLOW_TTL_MS = 15 * 60 * 1000;
+const COLLECT_NAME_FLOW = 'collect_name';
+const ROQQU_CUSTOMER_FLOW = 'roqqu_wallet_customer';
+const GET_STARTED_TTL_MS = 15 * 60 * 1000;
+const REGISTRATION_TOKEN_TTL_MS = 30 * 60 * 1000;
+const WALLET_CREATE_BUTTON = 'sendam_create_wallet';
+const NAME_PITCH = "Hey! I'm SendAm - send and receive crypto right here on WhatsApp, no exchange or app needed. What should I call you?";
+
+const resolveUser = async (phoneNumber, whatsappName) => {
+  let user = await prisma.user.findUnique({ where: { phoneNumber } });
+  if (!user) {
+    user = await prisma.user.create({ data: { phoneNumber, whatsappName } });
+  } else if (whatsappName && user.whatsappName !== whatsappName) {
+    user = await prisma.user.update({
+      where: { id: user.id },
+      data: { whatsappName },
+    });
+  }
+  return user;
+};
+
+// Starts the sendam-ai "collect_name" flow, then stores the token the same
+// way requestConfirmation() stores pendingSend: on the User row, resumed on
+// the next incoming message via handlePendingFlow. This only ever collects a
+// name for personalization — it does not register the user or create a
+// wallet (see sendRegistrationLink for that, gated behind an explicit yes).
+const startNameCollection = async ({ phoneNumber, user }) => {
+  const { token } = await sendamAi.flowStart(
+    COLLECT_NAME_FLOW,
+    {},
+    [{ slot: 'name', type: 'FREE_TEXT', description: 'what the user wants to be called, so replies can address them by name' }]
+  );
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { pendingFlow: { flow: COLLECT_NAME_FLOW, token, expiresAt: Date.now() + PENDING_FLOW_TTL_MS } },
+  });
+  await sendTextMessage(phoneNumber, NAME_PITCH);
+};
+
+// Mints a single-use, expiring link to collect terms acceptance, a payment
+// PIN, and an optional passkey after a wallet address has been selected.
+const createRegistrationLink = async ({ user }) => {
+  const token = crypto.randomBytes(24).toString('hex');
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { registrationToken: token, registrationTokenExpiresAt: new Date(Date.now() + REGISTRATION_TOKEN_TTL_MS) },
+  });
+  const url = `${config.landing.baseUrl.replace(/\/$/, '')}/onboard?token=${token}`;
+  return url;
+};
+
+const sendRegistrationLink = async ({ phoneNumber, user }) => {
+  const url = await createRegistrationLink({ user });
+  await sendTextMessage(
+    phoneNumber,
+    `Great! Finish setting up your wallet here (takes under a minute): ${url}\nThis link expires in 30 minutes.`
+  );
+  return url;
+};
+
+const sendFirstWelcome = async ({ phoneNumber, user }) => {
+  const name = user.preferredName || user.whatsappName;
+  await sendReplyButtons(phoneNumber, {
+    bodyText: `Hi${name ? ` ${name}` : ''}! 👋 Welcome to SendAm. Send and receive money right here on WhatsApp. Tap below to create your wallet and get started.`,
+    buttons: [{ id: WALLET_CREATE_BUTTON, title: 'Create wallet' }],
+  });
+  // Mark the welcome only after WhatsApp accepted the send. Keep any active
+  // flow data intact; this marker has no token and will not consume a reply.
+  const pendingFlow = user.pendingFlow && typeof user.pendingFlow === 'object' && !Array.isArray(user.pendingFlow)
+    ? user.pendingFlow
+    : {};
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { pendingFlow: { ...pendingFlow, welcomeSentAt: Date.now() } },
+  });
+};
+
+const sendWalletAssetPicker = async (phoneNumber) => {
+  const rows = [];
+  if (custody.configured()) {
+    rows.push({ id: 'sendam_asset_usdc_ethereum', title: 'USDC · Ethereum', description: 'SendAm wallet address on Ethereum' });
+  }
+  if (config.roqqu.apiKey) {
+    try {
+      const networks = await roqqu.getAvailableWalletNetworks();
+      for (const network of networks) {
+        rows.push({
+          id: `sendam_ras_${network.network}`,
+          title: network.label,
+          description: 'Wallet address provided through Roqqu API Services',
+        });
+      }
+    } catch (error) {
+      logger.warn(`Could not load Roqqu wallet networks: ${error.message}`);
+      // Keep onboarding interactive during a temporary network-list outage.
+      // The selected network is still validated by Roqqu when we generate it.
+      for (const network of roqqu.getSupportedWalletNetworks()) {
+        rows.push({
+          id: `sendam_ras_${network.network}`,
+          title: network.label,
+          description: 'Check availability when creating this wallet',
+        });
+      }
+    }
+  }
+  if (rows.length === 0) {
+    await sendTextMessage(phoneNumber, 'Wallet creation is being set up. Please try again later.');
+    return;
+  }
+  return sendListMessage(phoneNumber, {
+    bodyText: 'Choose the asset and network address you want to create. Only send the selected asset on its matching network.',
+    buttonText: 'Choose asset',
+    sections: [{ title: 'Wallet options', rows }],
+  });
+};
+
+const sendWalletCreatedMessage = async ({ phoneNumber, user, selection, wallet }) => {
+  const pinSetupUrl = await createRegistrationLink({ user });
+  await sendTextMessage(
+    phoneNumber,
+    `Congratulations${user.preferredName ? `, ${user.preferredName}` : ''}! Your ${selection.label} wallet address is ready:\n${wallet.address || wallet.publicKey}\n\nNext, set your 4–6 digit payment PIN securely here: ${pinSetupUrl}\nDeposits and transfers are not enabled in SendAm for this network yet, so please do not send funds to this address.`
+  );
+};
+
+const createRoqquWallet = async ({ phoneNumber, user, network, customer }) => {
+  let selection;
+  let wallet;
+  try {
+    selection = roqqu.getSupportedWalletNetworks().find((item) => item.network === network);
+    if (!selection) throw new Error('That Roqqu network is not currently enabled for wallet generation.');
+    wallet = await walletService.createOrGetWallet({
+      user,
+      provider: 'roqqu',
+      roqquNetwork: selection.network,
+      roqquCustomer: customer,
+      asset: selection.asset,
+    });
+  } catch (error) {
+    logger.warn(`Roqqu wallet creation failed for ${phoneNumber}: ${error.message}`);
+    await sendTextMessage(phoneNumber, 'I could not create that Roqqu wallet right now. Please try again shortly. Your wallet has not been created.');
+    return;
+  }
+  await sendWalletCreatedMessage({ phoneNumber, user, selection, wallet });
+};
+
+const createSelectedWallet = async ({ phoneNumber, user, interactionId }) => {
+  if (typeof interactionId === 'string' && interactionId.startsWith('sendam_ras_')) {
+    const network = interactionId.slice('sendam_ras_'.length);
+    const selection = roqqu.getSupportedWalletNetworks().find((item) => item.network === network);
+    if (!selection) {
+      await sendTextMessage(phoneNumber, 'That Roqqu network is not currently available. Please open the wallet options again.');
+      return true;
+    }
+    if (user.walletId || await prisma.wallet.findUnique({ where: { userId: user.id } })) {
+      await sendTextMessage(phoneNumber, 'You already have a SendAm wallet. Say “receive” to get its address.');
+      return true;
+    }
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { pendingFlow: { flow: ROQQU_CUSTOMER_FLOW, network, expiresAt: Date.now() + PENDING_FLOW_TTL_MS } },
+    });
+    await sendTextMessage(
+      phoneNumber,
+      `To create your ${selection.label} wallet with Roqqu, send your details in this format:\nemail@example.com | First name | Last name\n\nReply CANCEL to stop.`
+    );
+    return true;
+  }
+
+  const selection = interactionId === 'sendam_asset_usdc_ethereum'
+    ? { provider: 'custody', chain: 'ethereum', asset: 'USDC', label: 'USDC on Ethereum' }
+    : null;
+  if (!selection) return false;
+
+  if (user.walletId || await prisma.wallet.findUnique({ where: { userId: user.id } })) {
+    await sendTextMessage(phoneNumber, 'You already have a SendAm wallet. Say “receive” to get its address.');
+    return true;
+  }
+
+  let wallet;
+  try {
+    wallet = await walletService.createOrGetWallet({ user, ...selection });
+  } catch (error) {
+    logger.warn(`Wallet creation failed for ${phoneNumber} (${selection.label}): ${error.message}`);
+    await sendTextMessage(phoneNumber, 'I could not create that wallet right now. Please try again shortly. Your wallet has not been created.');
+    return true;
+  }
+
+  await sendWalletCreatedMessage({ phoneNumber, user, selection, wallet });
+  return true;
+};
+
+const completeNameCollection = async ({ phoneNumber, user, name }) => {
+  if (!name) {
+    await sendTextMessage(phoneNumber, "No worries — you can tell me your name anytime by saying hi.");
+    return;
+  }
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { preferredName: name, awaitingGetStartedUntil: new Date(Date.now() + GET_STARTED_TTL_MS) },
+  });
+  await sendTextMessage(
+    phoneNumber,
+    `Nice to meet you, ${name}! Want me to set up your SendAm wallet now, so you can send and receive money right here on WhatsApp? (yes/no)`
+  );
+};
+
+// Mirrors handlePendingPin's shape: resumes a flow started by
+// startNameCollection (or any future flow) against the next message that
+// comes in, short-circuiting normal /decode routing while one is in flight.
+const handlePendingFlow = async ({ phoneNumber, user, text }) => {
+  const pending = user.pendingFlow;
+  if (!pending?.token) return false;
+
+  if (Date.now() > pending.expiresAt) {
+    await prisma.user.update({ where: { id: user.id }, data: { pendingFlow: null } });
+    await sendTextMessage(phoneNumber, "That took a bit long and expired — say hi again and we'll pick up where we left off.");
+    return true;
+  }
+
+  let result;
+  try {
+    result = await sendamAi.decodeFollowUp(text, pending.token);
+  } catch (error) {
+    logger.warn(`sendam-ai flow follow-up failed for ${phoneNumber}: ${error.message}`);
+    await prisma.user.update({ where: { id: user.id }, data: { pendingFlow: null } });
+    await sendTextMessage(phoneNumber, 'Something went wrong there — say hi again and we\'ll restart.');
+    return true;
+  }
+
+  if (result.status === 'IN_PROGRESS') {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { pendingFlow: { flow: result.flow, token: result.token, expiresAt: Date.now() + PENDING_FLOW_TTL_MS } },
+    });
+    await sendTextMessage(phoneNumber, "Sorry, didn't catch that — what should I call you?");
+    return true;
+  }
+
+  await prisma.user.update({ where: { id: user.id }, data: { pendingFlow: null } });
+  if (result.flow === COLLECT_NAME_FLOW) {
+    await completeNameCollection({ phoneNumber, user, name: result.slots?.name });
+  }
+  return true;
+};
+
+// RAS requires the customer's first name, last name, and email to generate a
+// customer wallet. Keep this short-lived onboarding state in the existing JSON
+// field; the details are sent to Roqqu but are not stored on the SendAm user.
+const handlePendingRoqquWallet = async ({ phoneNumber, user, text }) => {
+  const pending = user.pendingFlow;
+  if (pending?.flow !== ROQQU_CUSTOMER_FLOW) return false;
+
+  if (Date.now() > Number(pending.expiresAt || 0)) {
+    await prisma.user.update({ where: { id: user.id }, data: { pendingFlow: null } });
+    await sendTextMessage(phoneNumber, 'That wallet request expired. Say “create wallet” to start again.');
+    return true;
+  }
+
+  if (String(text || '').trim().toLowerCase() === 'cancel') {
+    await prisma.user.update({ where: { id: user.id }, data: { pendingFlow: null } });
+    await sendTextMessage(phoneNumber, 'Wallet creation cancelled.');
+    return true;
+  }
+
+  const parts = String(text || '').split('|').map((part) => part.trim());
+  const isEmail = (value) => typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+  // Prefer the same field order as Roqqu's request example (email, first name,
+  // last name), while continuing to accept the previous first/last/email order.
+  const [email, firstName, lastName] = parts.length === 3 && isEmail(parts[0])
+    ? parts
+    : [parts[2], parts[0], parts[1]];
+  if (parts.length !== 3 || !isValidName(firstName) || !isValidName(lastName) || !isEmail(email)) {
+    await sendTextMessage(phoneNumber, 'Please send all three details in this format:\nemail@example.com | First name | Last name\n\nReply CANCEL to stop.');
+    return true;
+  }
+
+  await prisma.user.update({ where: { id: user.id }, data: { pendingFlow: null } });
+  await createRoqquWallet({
+    phoneNumber,
+    user,
+    network: pending.network,
+    customer: { first_name: firstName, last_name: lastName, email: email.toLowerCase() },
+  });
+  return true;
+};
+
+const GET_STARTED_YES_WORDS = ['yes', 'yeah', 'yep', 'yea', 'sure', 'ok', 'okay', 'go ahead', "let's go", 'lets go'];
+const GET_STARTED_NO_WORDS = ['no', 'nope', 'nah', 'not now', 'later', 'maybe later'];
+
+// Resumes the yes/no prompt sent by completeNameCollection. Deliberately a
+// plain local word-match rather than another sendam-ai round trip — this is
+// a two-way fork, not free-form text needing intent classification.
+const handleGetStartedReply = async ({ phoneNumber, user, text }) => {
+  if (!user.awaitingGetStartedUntil) return false;
+
+  if (Date.now() > new Date(user.awaitingGetStartedUntil).getTime()) {
+    // Stale prompt — clear it and let the message fall through to normal
+    // routing instead of forcing a yes/no reading on an unrelated message.
+    await prisma.user.update({ where: { id: user.id }, data: { awaitingGetStartedUntil: null } });
+    return false;
+  }
+
+  const lowered = String(text).trim().toLowerCase().replace(/[.!]+$/, '');
+
+  if (GET_STARTED_YES_WORDS.includes(lowered)) {
+    await prisma.user.update({ where: { id: user.id }, data: { awaitingGetStartedUntil: null } });
+    await sendRegistrationLink({ phoneNumber, user });
+    return true;
+  }
+
+  if (GET_STARTED_NO_WORDS.includes(lowered)) {
+    await prisma.user.update({ where: { id: user.id }, data: { awaitingGetStartedUntil: null } });
+    await sendTextMessage(phoneNumber, "All good — just say the word whenever you're ready to get set up.");
+    return true;
+  }
+
+  await sendTextMessage(phoneNumber, 'Just a yes or no works — want me to set up your wallet now?');
+  return true;
+};
+
+module.exports = { resolveUser, WALLET_CREATE_BUTTON, sendFirstWelcome, sendWalletAssetPicker, startNameCollection, createSelectedWallet, handlePendingRoqquWallet, handlePendingFlow, handleGetStartedReply };
