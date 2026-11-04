@@ -1,4 +1,4 @@
-import { MessageCircle, ArrowDown, ShieldCheck, Zap, Smartphone } from 'lucide-react';
+import { MessageCircle, ArrowDown, ShieldCheck, Bot, Smartphone } from 'lucide-react';
 import ChatMockup from './ChatMockup.jsx';
 import { whatsappUrl } from '@/lib/links.js';
 
@@ -9,13 +9,11 @@ export default function Hero() {
         <div className="animate-fade-up text-center lg:text-left">
 
           <h1 className="mt-5 text-4xl font-extrabold leading-tight tracking-tight text-dark sm:text-5xl lg:text-6xl">
-            WhatsApp payments with <span className="text-primary">voice, escrow, and cash-out</span>.
+            Your wallet and money assistant, <span className="text-primary">right inside WhatsApp.</span>
           </h1>
 
           <p className="mx-auto mt-5 max-w-xl text-base text-slate-600 sm:text-lg lg:mx-0">
-            SendAm maps your phone number to a managed wallet, routes each
-            payment over the best rail, and lets you send, receive, escrow, and
-            cash out without installing a crypto app.
+            Create a wallet in chat, choose from the asset and network options available, and get help from SendAm’s conversational AI. SendAm guides you through setup and makes clear which actions are currently enabled.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center lg:justify-start">
@@ -44,11 +42,11 @@ export default function Hero() {
             </li>
             <li className="inline-flex items-center gap-1.5">
               <ShieldCheck size={16} className="text-primary" aria-hidden="true" />
-              Phone number as wallet
+              Wallet setup in chat
             </li>
             <li className="inline-flex items-center gap-1.5">
-              <Zap size={16} className="text-primary" aria-hidden="true" />
-              Fast blockchain settlement
+              <Bot size={16} className="text-primary" aria-hidden="true" />
+              Conversational AI support
             </li>
           </ul>
         </div>
