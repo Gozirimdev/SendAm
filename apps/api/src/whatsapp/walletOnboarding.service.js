@@ -199,13 +199,16 @@ const handleFundAccountButton = async ({ phoneNumber, user, interactionId, text 
   if (wallet.provider === 'demo') {
     try {
       const balance = await demoWallet.fundWallet({ address: wallet.address });
-      await sendTextMessage(
-        phoneNumber,
-        `Your one-time simulated funding ${balance.fundedNow ? 'is complete' : 'was already claimed'}. Current balance: ${balance.balance} ${balance.token} (about $${Number(balance.usdValue).toFixed(2)}). In the SendAm preview, transfers are limited to another SendAm wallet on the same network.`,
-      );
+      if (balance.fundedNow) {
+        await sendTextMessage(phoneNumber,
+          `Your $100-equivalent simulated test funding is complete. Current balance: ${balance.balance} ${balance.token} (about $${Number(balance.usdValue).toFixed(2)}). Your wallet address is ${wallet.address}. This is simulated value and cannot receive real crypto.`);
+      } else {
+        await sendTextMessage(phoneNumber,
+          `Your one-time simulated test funding was already claimed. Current balance: ${balance.balance} ${balance.token} (about $${Number(balance.usdValue).toFixed(2)}). Your SendAm wallet address is ${wallet.address}. Share it only for transfers from another SendAm preview wallet on the same network; it cannot receive real crypto.`);
+      }
     } catch (error) {
       logger.warn(`Could not load demo funding balance for ${phoneNumber}: ${error.message}`);
-      await sendTextMessage(phoneNumber, 'I could not load simulated funding for this address. It may not be connected to SendAm’s wallet preview, so no funds were added.');
+      await sendTextMessage(phoneNumber, `I could not verify simulated funding right now, so no funds were added. Your SendAm wallet address is ${wallet.address}. This simulated address cannot receive real crypto. Please try Fund account again shortly.`);
     }
     return true;
   }

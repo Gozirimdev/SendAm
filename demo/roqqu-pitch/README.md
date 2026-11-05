@@ -6,7 +6,7 @@ This folder is a self-contained demo. It does not import the main SendAm app, us
 
 This folder is a standalone simulation. It does not call Roqqu or any blockchain. It supports up to 100 simulated wallets. After wallet creation, **Fund account** can be used once to set the balance to a $100 USD equivalent in the selected asset, using illustrative prices. Simulated balances can be transferred only between wallets registered in this preview, on the same network and token. External addresses are rejected by the server. These addresses cannot receive real crypto.
 
-Wallet records are saved in `data/wallets.json`, inside this folder, and are excluded from Git. To reset the demo and its 100-wallet limit, stop the server and remove that file.
+Wallet records are saved in `data/wallets.json` locally, and are excluded from Git. Set `DEMO_DATA_DIR` to a persistent directory in hosted deployments; without persistent storage, redeploys or restarts can lose wallet records and one-time funding history. To reset the demo and its 100-wallet limit, stop the server and remove `wallets.json` from the configured data directory.
 
 ## Run locally
 
@@ -32,7 +32,7 @@ Open `http://127.0.0.1:4178`.
 
 ## Connect WhatsApp
 
-Deploy this folder as a separate Render web service (root directory `demo/roqqu-pitch`, start command `npm start`) and set `DEMO_HOST=0.0.0.0` on that service. Then set `SENDAM_DEMO_WALLET_API_URL` on the SendAm API service to the demo service's HTTPS base URL and redeploy the API. WhatsApp wallet creation, the **Fund account** button, and balance checks will use the simulator. Funding is one-time and targets a $100 USD equivalent balance. Remove that API variable to return WhatsApp onboarding to the configured live wallet providers.
+Deploy this folder as a separate Render web service (root directory `demo/roqqu-pitch`, start command `npm start`) and set `DEMO_HOST=0.0.0.0` on that service. Attach a persistent disk to the demo service and set `DEMO_DATA_DIR` to its mount path (for example, `/var/data`). Then set `SENDAM_DEMO_WALLET_API_URL` on the SendAm API service to the demo service's HTTPS base URL and redeploy the API. WhatsApp wallet creation, the **Fund account** button, and balance checks will use the simulator. Funding is one-time and targets a $100 USD equivalent balance. Remove that API variable to return WhatsApp onboarding to the configured live wallet providers.
 
 ## Demo API routes
 

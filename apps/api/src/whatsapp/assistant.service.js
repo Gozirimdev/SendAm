@@ -125,7 +125,7 @@ const processMessage = async (phoneNumber, whatsappName, incomingText, interacti
   // Treat wallet-action requests as a request to open the action menu. The
   // menu's interactive rows then perform the selected action after KYC.
   const isWalletAction = /\b(balance|fund|funding|top\s*up|add money|deposit|send|transfer|swap|exchange|convert|naira|local currency|cash ?out|history|transactions|receive|address|payment)\b/.test(normalizedInput);
-  if (isWalletAction && !parseSendCommand(text)) {
+  if (isWalletAction && !menuAction && !parseSendCommand(text)) {
     if (!await hasCompletedKyc(user)) {
       await promptForKycOrWallet({ phoneNumber, user });
       return;

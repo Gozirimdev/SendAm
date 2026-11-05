@@ -2,7 +2,6 @@ const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
-const rasSimulator = require('./api/ras-simulator');
 
 const ROOT = __dirname;
 
@@ -22,6 +21,10 @@ try {
 } catch (error) {
   if (error.code !== 'ENOENT') throw error;
 }
+
+// Load the simulator only after .env has been parsed because its storage
+// module reads DEMO_DATA_DIR during initialization.
+const rasSimulator = require('./api/ras-simulator');
 
 const HOST = process.env.DEMO_HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT) || 4178;
@@ -79,4 +82,7 @@ server.listen(PORT, HOST, () => {
   console.log(`SendAm wallet pitch demo running at http://${HOST}:${PORT}`);
   console.log('Simulation mode: fake addresses, demo balances, and SendAm-internal transfers only.');
   console.log('Wallet creation limit: 100.');
+  if (process.env.RENDER_SERVICE_ID && !process.env.DEMO_DATA_DIR) {
+    console.warn('DEMO_DATA_DIR is not set. Demo wallet data will be lost when this Render service restarts or redeploys.');
+  }
 });

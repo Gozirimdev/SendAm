@@ -1,7 +1,10 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
+// Configure DEMO_DATA_DIR to a mounted persistent disk in hosted deployments.
+// Render's service filesystem is otherwise reset on deploy/restart, which
+// would orphan saved wallet addresses and lose one-time funding records.
+const DATA_DIR = process.env.DEMO_DATA_DIR || path.join(__dirname, '..', 'data');
 const DATA_FILE = path.join(DATA_DIR, 'wallets.json');
 let mutationQueue = Promise.resolve();
 
