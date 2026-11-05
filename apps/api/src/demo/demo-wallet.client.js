@@ -28,6 +28,13 @@ const request = async (path, options = {}) => {
 
 const getAvailableWalletNetworks = async () => {
   const result = await request('/networks');
+  const remaining = Number(result.walletsRemaining);
+  if (!Number.isFinite(remaining)) {
+    throw new Error('The SendAm wallet preview capacity could not be confirmed.');
+  }
+  if (remaining <= 0) {
+    throw new Error(`The SendAm wallet preview has reached its ${Number(result.walletLimit) || 20}-wallet limit.`);
+  }
   const supported = new Map(roqqu.getSupportedWalletNetworks().map((item) => [item.network, item]));
   return result.data
     .filter((item) => Number(item.status) === 1 && Number(item.generate) === 1)

@@ -53,6 +53,8 @@ const presentWallet = (wallet) => ({
 });
 
 const networks = async (_req, res) => {
+  const state = await store.read();
+  const walletsRemaining = Math.max(0, WALLET_LIMIT - state.wallets.length);
   const data = Object.entries(NETWORKS).map(([network, item]) => ({
     network,
     title: item.title,
@@ -60,10 +62,17 @@ const networks = async (_req, res) => {
     status: 1,
     send: 1,
     receive: 1,
-    generate: 1,
+    generate: walletsRemaining > 0 ? 1 : 0,
     simulated: true,
   }));
-  return json(res, 200, { status: 'success', message: 'demo networks retrieved', data, demo: true });
+  return json(res, 200, {
+    status: 'success',
+    message: 'demo networks retrieved',
+    data,
+    walletsRemaining,
+    walletLimit: WALLET_LIMIT,
+    demo: true,
+  });
 };
 
 const createWallet = async (req, res) => {
