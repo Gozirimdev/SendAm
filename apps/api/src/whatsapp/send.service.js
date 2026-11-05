@@ -5,6 +5,7 @@ const { executePayment } = require('../payment/payment.orchestrator');
 const { verifyPin } = require('../compliance/pin.service');
 const { isValidPin } = require('../utils/validators');
 const faucet = require('../faucet/faucet.service');
+const demoWallet = require('../demo/demo-wallet.client');
 
 // The single place a confirmed payment is actually carried out.
 //
@@ -96,7 +97,7 @@ const describeExecutionError = (error) => {
  */
 const confirmPendingSend = async ({ user, pin }) => {
   const pending = user.pendingSend;
-  if (!pending?.destination) {
+  if (!pending?.destination || (!pending.demoTransfer && !pending.demoSwap && pending.destination.startsWith('DEMO-'))) {
     return { status: 'no_pending', message: "There's no payment waiting for confirmation right now." };
   }
 
@@ -144,6 +145,40 @@ const confirmPendingSend = async ({ user, pin }) => {
   await clearPendingSend(user.id);
 
   try {
+    if (pending.demoTransfer || pending.demoSwap) {
+      const wallet = await prisma.wallet.findUnique({ where: { userId: current.id } });
+      if (wallet?.provider !== 'demo' || !wallet.address) {
+        return { status: 'failed', message: 'This SendAm demo wallet is unavailable. No simulated funds were moved.' };
+      }
+      if (pending.demoSwap) {
+        const result = await demoWallet.swapWallet({
+          address: wallet.address,
+          fromAsset: pending.asset,
+          toAsset: pending.toAsset,
+          amount: pending.amount,
+          idempotencyKey: pending.flowToken,
+        });
+        const tx = result.transaction;
+        return {
+          status: 'sent',
+          message: `Swap complete: ${tx.amount} ${tx.token} to ${tx.outputAmount} ${tx.outputToken}. The illustrative 0.5% fee is included. Your simulated balance has been updated.`,
+          transaction: tx,
+        };
+      }
+      const transaction = await demoWallet.transferWallet({
+        fromAddress: wallet.address,
+        toAddress: pending.destination,
+        amount: pending.amount,
+        asset: pending.asset,
+        idempotencyKey: pending.flowToken,
+      });
+      if (!transaction) throw new Error('The demo transfer returned no transaction.');
+      return {
+        status: 'sent',
+        message: `Transfer complete: ${transaction.amount} ${transaction.token} sent to ${transaction.to}. This was a simulated SendAm transfer.`,
+        transaction,
+      };
+    }
     const result = await executePayment({
       sender: current,
       destination: pending.destination,

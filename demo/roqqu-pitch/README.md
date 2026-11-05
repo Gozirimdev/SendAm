@@ -4,7 +4,7 @@ This folder is a self-contained demo. It does not import the main SendAm app, us
 
 ## Simulation
 
-This folder is a standalone simulation. It does not call Roqqu or any blockchain. It supports up to 100 simulated wallets. After wallet creation, **Fund account** can be used once to set the balance to a $100 USD equivalent in the selected asset, using illustrative prices. Simulated balances can be transferred only between wallets registered in this preview, on the same network and token. External addresses are rejected by the server. These addresses cannot receive real crypto.
+This folder is a standalone simulation. It does not call Roqqu or any blockchain. It supports up to 100 simulated wallets. After wallet creation, **Fund account** can be used once to set the balance to a $100 USD equivalent in the selected asset, using illustrative prices. Simulated balances can be transferred only between wallets registered in this preview, on the same network. Swaps are limited to the two configured demo assets for that network and use illustrative prices with a 0.5% demo fee. External addresses are rejected by the server. These addresses cannot receive real crypto.
 
 Wallet records are saved in `data/wallets.json` locally, and are excluded from Git. Set `DEMO_DATA_DIR` to a persistent directory in hosted deployments; without persistent storage, redeploys or restarts can lose wallet records and one-time funding history. To reset the demo and its 100-wallet limit, stop the server and remove `wallets.json` from the configured data directory.
 
@@ -48,7 +48,7 @@ All endpoints below are implemented locally in this folder and return `demo: tru
 | `POST` | `/api/ras/wallets/send` | Transfer between two registered demo wallets only |
 | `GET` | `/api/ras/transactions?address=DEMO-…` | Read demo wallet activity |
 | `GET` | `/api/ras/prices` | Return illustrative conversion prices |
-| `POST` | `/api/ras/trade/swap` | Returns `403`; swaps are outside this demo |
+| `POST` | `/api/ras/trade/swap` | Simulate an asset swap; JSON body: `{ "address": "DEMO-…", "fromAsset": "ETH", "toAsset": "USDC", "amount": 0.01 }` |
 
 Wallet creation accepts `{ "network": "erc20", "customer": { "email": "ada@example.com", "first_name": "Ada", "last_name": "Okafor" } }`. Internal sends accept `{ "from_address": "DEMO-…", "to": "DEMO-…", "amount": 0.001 }`. A recipient must be another wallet in this same demo and use the same network/token.
 
@@ -58,6 +58,6 @@ Wallet creation accepts `{ "network": "erc20", "customer": { "email": "ada@examp
 - Wallet address shown in the customer chat preview and wallet list
 - One-time $100 USD-equivalent funding converted to the selected coin
 - Copy address action, balance view, and local transaction history
-- Internal SendAm-demo transfers, checked and applied atomically on the server
+- Internal SendAm-demo transfers and same-network asset swaps, checked and applied atomically on the server
 - Hard server-side limit of 100 wallets
 - No real Roqqu calls, deposits, withdrawals, swaps, or blockchain balance changes

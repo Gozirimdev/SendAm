@@ -85,9 +85,33 @@ const fundWallet = async ({ address }) => {
   return result.data;
 };
 
+const transferWallet = async ({ fromAddress, toAddress, amount, asset, idempotencyKey }) => {
+  const result = await request('/wallets/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    data: { from: fromAddress, to: toAddress, amount, asset, idempotencyKey },
+  });
+  return result.data?.transaction;
+};
+
+const swapWallet = async ({ address, fromAsset, toAsset, amount, idempotencyKey }) => {
+  const result = await request('/trade/swap', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    data: { address, fromAsset, toAsset, amount, idempotencyKey },
+  });
+  return result.data;
+};
+
+const getNetworkSwapAssets = async ({ network }) => {
+  const result = await request('/networks');
+  const found = result.data.find((item) => String(item.network).toLowerCase() === String(network).toLowerCase());
+  return Array.isArray(found?.assets) ? found.assets : [];
+};
+
 const getTransactionHistory = async ({ address }) => request('/transactions', {
   method: 'GET',
   params: { address },
 });
 
-module.exports = { getAvailableWalletNetworks, generateWallet, getWalletBalance, fundWallet, getTransactionHistory };
+module.exports = { getAvailableWalletNetworks, generateWallet, getWalletBalance, fundWallet, transferWallet, swapWallet, getNetworkSwapAssets, getTransactionHistory };

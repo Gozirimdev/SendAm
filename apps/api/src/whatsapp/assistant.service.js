@@ -21,7 +21,7 @@ const {
   createSelectedWallet, handleFundAccountButton, handlePendingRoqquWallet, handlePendingFlow,
   handleGetStartedReply,
 } = require('./walletOnboarding.service');
-const { requestConfirmation, handlePendingPin } = require('./paymentFlow.service');
+const { requestConfirmation, requestDemoSwapConfirmation, handlePendingPin } = require('./paymentFlow.service');
 
 const promptForKycOrWallet = async ({ phoneNumber, user }) => {
   const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
@@ -85,12 +85,26 @@ const processMessage = async (phoneNumber, whatsappName, incomingText, interacti
     if (menuAction === 'transfer') {
       const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
       await sendTextMessage(phoneNumber, wallet?.provider === 'demo'
-        ? 'Transfers from WhatsApp aren’t enabled for preview wallets yet. In the SendAm preview, you can transfer only to another SendAm demo wallet on the same network.'
+        ? 'Send simulated funds with: Send <amount> [asset] to <SendAm phone number or DEMO wallet address>. Both wallets must be SendAm demo wallets on the same network. KYC and your payment PIN are required.'
         : 'To start a transfer, type: Send <amount> <asset> to <phone number or wallet address>. I’ll ask you to confirm before sending.');
       return;
     }
     if (menuAction === 'swap') {
-      await sendTextMessage(phoneNumber, 'Asset swaps are not enabled in WhatsApp yet. No exchange has been started.');
+      const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
+      if (wallet?.provider !== 'demo') {
+        await sendTextMessage(phoneNumber, 'Simulated swaps are available only for SendAm preview wallets. No exchange was started.');
+        return;
+      }
+      try {
+        const demoNetwork = String(wallet.network || '').split(':')[1] || wallet.primaryChain;
+        const assets = await demoWallet.getNetworkSwapAssets({ network: demoNetwork });
+        await sendTextMessage(phoneNumber, assets.length > 1
+          ? `You can swap ${assets.join(' and ')} in this SendAm wallet. Type: swap <amount> <asset> to <asset>. Example: swap 1 ${assets[0]} to ${assets[1]}. I’ll ask you to confirm with your payment PIN. A simulated 0.5% fee applies.`
+          : `This wallet has no second supported demo asset to swap on its network (${assets.join(', ') || 'none'}). No exchange was started.`);
+      } catch (error) {
+        logger.warn(`Could not load demo swap options for ${phoneNumber}: ${error.message}`);
+        await sendTextMessage(phoneNumber, 'I could not load swap options right now. No exchange was started. Please try again shortly.');
+      }
       return;
     }
     if (menuAction === 'localValue') {
@@ -103,6 +117,15 @@ const processMessage = async (phoneNumber, whatsappName, incomingText, interacti
   }
 
   const normalizedInput = text.toLowerCase();
+  const swapMatch = normalizedInput.match(/^swap\s+([\d,]+(?:\.\d+)?)\s+([a-z]{2,6})\s+to\s+([a-z]{2,6})$/i);
+  if (swapMatch) {
+    await requestDemoSwapConfirmation({
+      phoneNumber,
+      user,
+      intent: { amount: swapMatch[1].replace(/,/g, ''), fromAsset: swapMatch[2], toAsset: swapMatch[3] },
+    });
+    return;
+  }
   if (normalizedInput === '/') {
     if (!await hasCompletedKyc(user)) {
       await promptForKycOrWallet({ phoneNumber, user });
@@ -238,9 +261,12 @@ const processMessage = async (phoneNumber, whatsappName, incomingText, interacti
       const wallet = await walletService.createOrGetWallet({ user });
       if (wallet.provider === 'demo') {
         const result = await demoWallet.getWalletBalance({ address: wallet.address });
+        const portfolio = Object.entries(result.balances || { [result.token]: result.balance })
+          .filter(([, amount]) => Number(amount) > 0)
+          .map(([asset, amount]) => `${amount} ${asset}`);
         await sendTextMessage(
           phoneNumber,
-          `Available balance: ${result.balance} ${result.token} (about $${Number(result.usdValue).toFixed(2)}). This is a simulated balance. In the SendAm preview, transfers are limited to SendAm wallets on the same network.`
+          `Available simulated balance: ${portfolio.join(', ') || '0 ' + result.token} (about $${Number(result.usdValue).toFixed(2)}). Transfers and swaps are limited to SendAm demo wallets on the same network.`
         );
         return;
       }

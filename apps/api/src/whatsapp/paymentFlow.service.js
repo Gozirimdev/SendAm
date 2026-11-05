@@ -6,6 +6,9 @@ const { isValidPin } = require('../utils/validators');
 const { resolveDestination, describeFailure } = require('./recipient.service');
 const { confirmPendingSend, clearPendingSend, isExpired } = require('./send.service');
 const pinFlow = require('./pinFlow.service');
+const demoWallet = require('../demo/demo-wallet.client');
+const { phoneCandidates, looksLikePhone } = require('../utils/phone');
+const { hasCompletedKyc } = require('./kycAccess.service');
 
 const CANCEL_WORDS = ['no', 'cancel', 'stop', 'abort', 'nevermind', 'never mind'];
 
@@ -14,10 +17,42 @@ const CANCEL_WORDS = ['no', 'cancel', 'stop', 'abort', 'nevermind', 'never mind'
 // after the PIN was accepted) or as an unexplained "PIN verification failed"
 // loop; now each one is answered before any PIN is requested.
 const requestConfirmation = async ({ phoneNumber, user, intent }) => {
-  const recipient = await resolveDestination({ user, recipient: intent.recipient });
-  if (!recipient.ok) {
-    await sendTextMessage(phoneNumber, describeFailure(recipient));
-    return;
+  const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
+  let recipient;
+  if (wallet?.provider === 'demo') {
+    if (!await hasCompletedKyc(user)) {
+      await sendTextMessage(phoneNumber, 'Complete SendAm verification before transferring demo funds. Reply “kyc” to continue.');
+      return;
+    }
+    const raw = String(intent.recipient || '').trim();
+    let recipientWallet;
+    if (looksLikePhone(raw)) {
+      const candidates = phoneCandidates(raw);
+      const recipientUser = await prisma.user.findFirst({ where: { phoneNumber: { in: candidates } }, include: { wallet: true } });
+      recipientWallet = recipientUser?.wallet;
+      if (recipientUser?.id === user.id) recipientWallet = null;
+    } else {
+      recipientWallet = await prisma.wallet.findFirst({
+        where: { provider: 'demo', address: { equals: raw, mode: 'insensitive' } },
+        include: { user: true },
+      });
+      if (recipientWallet?.userId === user.id) recipientWallet = null;
+    }
+    if (!recipientWallet || recipientWallet.provider !== 'demo') {
+      await sendTextMessage(phoneNumber, 'I can only send simulated funds to another SendAm-created demo wallet. Use the recipient’s SendAm phone number or DEMO wallet address. Nothing was sent.');
+      return;
+    }
+    if (recipientWallet.primaryChain !== wallet.primaryChain || recipientWallet.network !== wallet.network) {
+      await sendTextMessage(phoneNumber, 'Both SendAm demo wallets must use the same network. Nothing was sent.');
+      return;
+    }
+    recipient = { ok: true, destination: recipientWallet.address, label: raw };
+  } else {
+    recipient = await resolveDestination({ user, recipient: intent.recipient });
+    if (!recipient.ok) {
+      await sendTextMessage(phoneNumber, describeFailure(recipient));
+      return;
+    }
   }
 
   // A user with no PIN can never pass verification, so asking for one just
@@ -30,7 +65,6 @@ const requestConfirmation = async ({ phoneNumber, user, intent }) => {
     return;
   }
 
-  const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
   if (!wallet?.address) {
     await sendTextMessage(
       phoneNumber,
@@ -38,14 +72,18 @@ const requestConfirmation = async ({ phoneNumber, user, intent }) => {
     );
     return;
   }
-  if (wallet.primaryChain !== 'lisk') {
+  if (wallet.provider !== 'demo' && wallet.primaryChain !== 'lisk') {
     await sendTextMessage(phoneNumber, 'Payments are not enabled for this wallet network yet. No payment was started.');
     return;
   }
 
   const pendingSend = {
     amount: intent.amount,
-    asset: intent.asset,
+    asset: wallet?.provider === 'demo'
+      ? (intent.assetExplicit === false
+        ? String(wallet.network || '').split(':').pop() || 'USDC'
+        : intent.asset || String(wallet.network || '').split(':').pop() || 'USDC').toUpperCase()
+      : (intent.asset || 'USDC'),
     destination: recipient.destination,
     alias: recipient.label,
     routeType: 'domestic',
@@ -54,6 +92,7 @@ const requestConfirmation = async ({ phoneNumber, user, intent }) => {
     // credential the Flow endpoint trusts to identify the payer.
     flowToken: pinFlow.newFlowToken(),
     pinAttempts: 0,
+    demoTransfer: wallet.provider === 'demo',
     // Which surface actually asked for the PIN. Recorded rather than inferred
     // from config, because the Flow can be configured and still fail to send
     // (an expired token, a Meta outage) — in which case we fall back to chat
@@ -88,6 +127,53 @@ const requestConfirmation = async ({ phoneNumber, user, intent }) => {
     phoneNumber,
     `Please confirm this payment:\nAmount: ${intent.amount} ${intent.asset}\nTo: ${recipient.label}\n\nReply with your PIN to send, or "no" to cancel.\n⚠️ Delete your PIN message afterwards — it stays in this chat.`
   );
+};
+
+const requestDemoSwapConfirmation = async ({ phoneNumber, user, intent }) => {
+  const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
+  if (wallet?.provider !== 'demo' || !wallet.address) {
+    await sendTextMessage(phoneNumber, 'Simulated swaps are available only for SendAm preview wallets.');
+    return;
+  }
+  if (!await hasCompletedKyc(user)) {
+    await sendTextMessage(phoneNumber, 'Complete SendAm verification before swapping assets. Reply “kyc” to continue.');
+    return;
+  }
+  if (!user.pinHash) {
+    await sendTextMessage(phoneNumber, 'Set your SendAm payment PIN before confirming a swap. Reply “setup” to continue.');
+    return;
+  }
+  try {
+    const demoNetwork = String(wallet.network || '').split(':')[1] || wallet.primaryChain;
+    const assets = await demoWallet.getNetworkSwapAssets({ network: demoNetwork });
+    const fromAsset = String(intent.fromAsset || '').toUpperCase();
+    const toAsset = String(intent.toAsset || '').toUpperCase();
+    const amount = Number(intent.amount);
+    if (!assets.includes(fromAsset) || !assets.includes(toAsset) || fromAsset === toAsset || !Number.isFinite(amount) || amount <= 0) {
+      await sendTextMessage(phoneNumber, `That swap is not available. This wallet supports ${assets.join(' and ')}. Use: swap <amount> <asset> to <asset>.`);
+      return;
+    }
+    const pendingSend = {
+      amount: String(intent.amount), asset: fromAsset, toAsset,
+      destination: wallet.address, alias: `${fromAsset} to ${toAsset}`,
+      requestedAt: new Date(), flowToken: pinFlow.newFlowToken(), pinAttempts: 0,
+      pinSurface: 'chat', demoSwap: true,
+    };
+    await prisma.user.update({ where: { id: user.id }, data: { pendingSend } });
+    if (await pinFlow.sendPinFlow({ phoneNumber, pending: pendingSend })) {
+      await prisma.user.update({ where: { id: user.id }, data: { pendingSend: { ...pendingSend, pinSurface: 'flow' } } });
+      return;
+    }
+    if (!config.whatsapp.allowInChatPin) {
+      await clearPendingSend(user.id);
+      await sendTextMessage(phoneNumber, 'I can’t accept PINs securely right now, so I have not started the swap. Please try again shortly.');
+      return;
+    }
+    await sendTextMessage(phoneNumber, `Please confirm this simulated swap:\n${intent.amount} ${fromAsset} to ${toAsset}\nThe demo applies an illustrative 0.5% fee. Reply with your payment PIN to confirm, or CANCEL to stop.`);
+  } catch (error) {
+    logger.warn(`Could not prepare demo swap for ${phoneNumber}: ${error.message}`);
+    await sendTextMessage(phoneNumber, 'I could not prepare that simulated swap right now. No funds were changed. Please try again shortly.');
+  }
 };
 
 const handlePendingPin = async ({ phoneNumber, user, text }) => {
@@ -134,4 +220,4 @@ const handlePendingPin = async ({ phoneNumber, user, text }) => {
   return true;
 };
 
-module.exports = { requestConfirmation, handlePendingPin };
+module.exports = { requestConfirmation, requestDemoSwapConfirmation, handlePendingPin };

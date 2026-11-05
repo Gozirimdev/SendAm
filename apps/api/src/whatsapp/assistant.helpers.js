@@ -13,11 +13,13 @@ const mapDecodedIntent = (decoded) => {
   if (!decoded.recipient) return null;
   const amount = Number(decoded.amount);
   if (!Number.isFinite(amount) || amount <= 0) return null;
-  return {
+  const intent = {
     amount: decoded.amount,
     asset: (decoded.asset || 'USDC').toUpperCase(),
     recipient: decoded.recipient,
   };
+  Object.defineProperty(intent, 'assetExplicit', { value: Boolean(decoded.asset) });
+  return intent;
 };
 
 // Local parse for "send <amount> [ASSET] to <recipient>" so the send flow keeps
@@ -32,7 +34,9 @@ const parseSendCommand = (text) => {
   if (!Number.isFinite(amount) || amount <= 0) return null;
   const recipient = match[3].trim();
   if (!recipient) return null;
-  return { amount: rawAmount, asset: (match[2] || 'USDC').toUpperCase(), recipient };
+  const intent = { amount: rawAmount, asset: (match[2] || 'USDC').toUpperCase(), recipient };
+  Object.defineProperty(intent, 'assetExplicit', { value: Boolean(match[2]) });
+  return intent;
 };
 
 // Renders a wallet's token balances into a WhatsApp-friendly message. Pure (no
