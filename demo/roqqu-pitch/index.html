@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f5f8f7" />
+    <meta name="description" content="SendAm wallet creation pitch demo." />
+    <title>SendAm — Wallet Demo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="SendAm demo home"><span class="brand-mark">S</span><span>Send<span>Am</span></span></a>
+        <div class="topbar-right"><span class="demo-pill"><i></i> PITCH DEMO</span><span class="wallet-cap" id="wallet-cap">0 / 20 wallets</span></div>
+      </header>
+
+      <main>
+        <section class="intro">
+          <div class="eyebrow"><span class="eyebrow-line"></span> WALLET ONBOARDING</div>
+          <h1>A wallet, ready<br /><span>in a few taps.</span></h1>
+          <p>Create a wallet on a supported network and see how SendAm welcomes a customer. Each demo wallet starts with a simulated $50 credit.</p>
+          <div class="safety-note"><span class="shield">✓</span><span><strong>Pitch mode only.</strong> Demo addresses and balances are not for deposits. Sending is disabled.</span></div>
+        </section>
+
+        <section class="workspace" aria-label="Wallet creation demo">
+          <div class="create-card">
+            <div class="card-heading">
+              <div><div class="section-kicker">GET STARTED</div><h2>Create a wallet</h2></div>
+              <div class="step-badge"><span>01</span> OF 01</div>
+            </div>
+
+            <form id="wallet-form" novalidate>
+              <div class="name-row">
+                <label>First name<input name="firstName" autocomplete="given-name" placeholder="e.g. Ada" maxlength="80" required /></label>
+                <label>Last name<input name="lastName" autocomplete="family-name" placeholder="e.g. Okafor" maxlength="80" required /></label>
+              </div>
+              <label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="254" required /></label>
+              <label>Choose a network
+                <span class="select-wrap"><select id="network" name="network" required></select><span class="select-chevron">⌄</span></span>
+              </label>
+              <div class="credit-preview"><div class="credit-icon">$</div><div><strong>$50 demo credit</strong><span>Added in the selected coin when the wallet is created</span></div><span class="credit-tag">SIMULATED</span></div>
+              <button class="create-button" id="create-button" type="submit"><span>Create demo wallet</span><span class="button-arrow">→</span></button>
+              <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
+              <p class="fine-print">Your details are used to create this demo wallet and are not shown in the public wallet list.</p>
+            </form>
+          </div>
+
+          <aside class="preview-panel">
+            <div class="preview-top"><div class="section-kicker">CUSTOMER VIEW</div><span class="online"><i></i> Ready</span></div>
+            <div class="phone-frame">
+              <div class="phone-speaker"></div>
+              <div class="phone-header"><div class="avatar">S</div><div><strong>SendAm</strong><span>your wallet assistant</span></div><span class="more">•••</span></div>
+              <div class="chat-body" id="chat-body">
+                <div class="chat-time">TODAY</div>
+                <div class="chat-bubble bot">Hi there! 👋 Welcome to SendAm. Create a wallet to get started. I’ll send your address right here.</div>
+                <div class="chat-button">Create wallet <span>↗</span></div>
+                <div class="chat-bubble customer" id="customer-message" hidden></div>
+                <div class="chat-bubble bot result-bubble" id="result-message" hidden></div>
+                <div class="chat-button address-button" id="address-message" hidden></div>
+                <div class="chat-credit" id="credit-message" hidden></div>
+                <div class="transfer-locked" id="transfer-locked" hidden><span>↗</span><span><strong>Transfers unavailable</strong><small>This pitch demo cannot send funds.</small></span><b>LOCKED</b></div>
+              </div>
+              <div class="chat-compose"><span>Message SendAm…</span><i>＋</i><i class="mic">●</i></div>
+            </div>
+            <div class="flow-caption"><span class="caption-check">✓</span> Address shown in chat preview <span class="caption-dot">·</span> transfers locked</div>
+          </aside>
+        </section>
+
+        <section class="wallets-section">
+          <div class="wallets-heading"><div><div class="section-kicker">DEMO ACTIVITY</div><h2>Created wallets <span id="list-count">0</span></h2></div><span class="list-caption">Stored locally in this demo</span></div>
+          <div class="wallet-list" id="wallet-list"><div class="empty-state"><div class="empty-icon">◇</div><div><strong>No wallets yet</strong><p>Create the first demo wallet to see it here.</p></div></div></div>
+        </section>
+      </main>
+      <footer><span class="brand-mini"><span class="brand-mark">S</span> SendAm</span><span>Wallet creation pitch demo <b>·</b> no real funds move</span></footer>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="/app.js" defer></script>
+  </body>
+</html>
