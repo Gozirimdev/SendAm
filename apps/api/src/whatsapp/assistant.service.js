@@ -14,7 +14,7 @@ const {
   resolveGreetingReply, personalizeGreeting, matchesFundRequest,
 } = require('./assistant.helpers');
 const {
-  resolveUser, WALLET_CREATE_BUTTON, sendFirstWelcome, sendWalletAssetPicker, startNameCollection,
+  resolveUser, WALLET_CREATE_BUTTON, sendFirstWelcome, sendWalletAssetPicker, sendKycLink, startNameCollection,
   createSelectedWallet, handleFundAccountButton, handlePendingRoqquWallet, handlePendingFlow,
   handleGetStartedReply,
 } = require('./walletOnboarding.service');
@@ -39,6 +39,11 @@ const processMessage = async (phoneNumber, whatsappName, text, interactionId) =>
   if (await handleGetStartedReply({ phoneNumber, user, text })) return;
 
   const normalized = String(text || '').trim().toLowerCase();
+
+  if (/\bkyc\b|\bverification\b/.test(normalized)) {
+    await sendKycLink({ phoneNumber, user });
+    return;
+  }
 
   if (['create wallet', 'create my wallet', 'get started', 'generate a wallet for me', 'generate wallet'].includes(normalized)) {
     await sendWalletAssetPicker(phoneNumber);

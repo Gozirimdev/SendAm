@@ -62,6 +62,15 @@ const createRegistrationLink = async ({ user }) => {
   return url;
 };
 
+const sendKycLink = async ({ phoneNumber, user }) => {
+  const url = await createRegistrationLink({ user });
+  await sendUrlButton(phoneNumber, {
+    bodyText: 'Open SendAm secure onboarding to complete your verification and set your payment PIN.',
+    buttonText: 'Complete KYC',
+    url,
+  });
+};
+
 const sendRegistrationLink = async ({ phoneNumber, user }) => {
   const url = await createRegistrationLink({ user });
   await sendTextMessage(
@@ -389,4 +398,4 @@ const handleGetStartedReply = async ({ phoneNumber, user, text }) => {
   return true;
 };
 
-module.exports = { resolveUser, WALLET_CREATE_BUTTON, FUND_ACCOUNT_BUTTON, sendFirstWelcome, sendWalletAssetPicker, startNameCollection, createSelectedWallet, handleFundAccountButton, handlePendingRoqquWallet, handlePendingFlow, handleGetStartedReply };
+module.exports = { resolveUser, WALLET_CREATE_BUTTON, FUND_ACCOUNT_BUTTON, sendFirstWelcome, sendWalletAssetPicker, sendKycLink, startNameCollection, createSelectedWallet, handleFundAccountButton, handlePendingRoqquWallet, handlePendingFlow, handleGetStartedReply };
