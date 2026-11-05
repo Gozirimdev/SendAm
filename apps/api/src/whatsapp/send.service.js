@@ -51,6 +51,12 @@ const isExpired = (pending) =>
 const describeExecutionError = (error) => {
   const message = String(error?.message || '');
 
+  // A gateway error or lost response can happen after the simulator commits.
+  // Do not promise that balances are unchanged or invite a fresh payment.
+  if (error?.code === 'DEMO_SERVICE_UNAVAILABLE') {
+    return 'The demo wallet service is temporarily unavailable, so I could not confirm the outcome of this payment. Check your balance and transaction history when the service is back before starting another transfer.';
+  }
+
   if (/KYC approval is required/i.test(message)) {
     return "Your account isn't verified for payments yet. Reply \"verify\" and I'll send you the link to finish setup.";
   }

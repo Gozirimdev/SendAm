@@ -29,12 +29,20 @@ const request = async (path, options = {}) => {
       || data?.data?.demo === true
       || data?.data?.wallet?.demo === true;
     if (data?.status !== 'success' || !isDemoResponse) {
-      throw new Error(data?.message || 'The demo service returned an invalid response.');
+      throw Object.assign(new Error(data?.message || 'The demo service returned an invalid response.'), {
+        code: 'DEMO_INVALID_RESPONSE',
+      });
     }
     return data;
   } catch (error) {
     const message = error.response?.data?.message || error.message;
-    throw new Error(`SendAm demo wallet service failed: ${message}`);
+    const status = error.response?.status;
+    const uncertain = status >= 500 || error.code === 'DEMO_INVALID_RESPONSE'
+      || ['ECONNABORTED', 'ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ERR_NETWORK'].includes(error.code);
+    throw Object.assign(new Error(`SendAm demo wallet service failed: ${message}`), {
+      code: uncertain ? 'DEMO_SERVICE_UNAVAILABLE' : 'DEMO_SERVICE_REJECTED',
+      status,
+    });
   }
 };
 

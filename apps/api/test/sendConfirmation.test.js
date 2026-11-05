@@ -47,6 +47,20 @@ const prismaFor = (user, sink = {}) => ({
   },
 });
 
+test('an unavailable demo service does not claim nothing moved or invite a retry', async () => {
+  const user = buildUser();
+  const service = loadSendService({
+    prismaStub: prismaFor(user),
+    executePaymentStub: async () => {
+      throw Object.assign(new Error('gateway at https://private-service'), { code: 'DEMO_SERVICE_UNAVAILABLE' });
+    },
+  });
+  const result = await service.confirmPendingSend({ user, pin: '1234' });
+  assert.match(result.message, /could not confirm the outcome/);
+  assert.match(result.message, /balance and transaction history/);
+  assert.doesNotMatch(result.message, /nothing|try again|private-service/i);
+});
+
 test('a correct PIN executes the payment and reports the receipt', async () => {
   const user = buildUser();
   const sink = {};
