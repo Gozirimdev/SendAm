@@ -198,6 +198,7 @@ const handleFundAccountButton = async ({ phoneNumber, user, interactionId, text 
   }
   if (wallet.provider === 'demo') {
     try {
+      await demoWallet.ensureWalletRegistered({ wallet, userId: user.id });
       const balance = await demoWallet.fundWallet({ address: wallet.address });
       if (balance.fundedNow) {
         await sendTextMessage(phoneNumber,

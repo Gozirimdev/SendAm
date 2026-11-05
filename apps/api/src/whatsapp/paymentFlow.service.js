@@ -46,7 +46,7 @@ const requestConfirmation = async ({ phoneNumber, user, intent }) => {
       await sendTextMessage(phoneNumber, 'Both SendAm demo wallets must use the same network. Nothing was sent.');
       return;
     }
-    recipient = { ok: true, destination: recipientWallet.address, label: raw };
+    recipient = { ok: true, destination: recipientWallet.address, label: raw, recipientUserId: recipientWallet.userId };
   } else {
     recipient = await resolveDestination({ user, recipient: intent.recipient });
     if (!recipient.ok) {
@@ -86,6 +86,7 @@ const requestConfirmation = async ({ phoneNumber, user, intent }) => {
       : (intent.asset || 'USDC'),
     destination: recipient.destination,
     alias: recipient.label,
+    ...(recipient.recipientUserId ? { recipientUserId: recipient.recipientUserId } : {}),
     routeType: 'domestic',
     requestedAt: new Date(),
     // Server-minted, unguessable, and scoped to this one payment: the only

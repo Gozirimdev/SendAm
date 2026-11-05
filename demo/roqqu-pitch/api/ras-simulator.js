@@ -71,6 +71,39 @@ const presentWallet = (wallet) => {
   });
 };
 
+const importLegacyWallet = async (req, res) => {
+  const body = await readBody(req);
+  const userId = String(body.userId || '').trim();
+  const network = String(body.network || '').trim().toLowerCase();
+  const token = String(body.token || '').trim().toUpperCase();
+  const address = String(body.address || '').trim();
+  if (!userId || !NETWORKS[network] || !NETWORK_ASSETS[network]?.includes(token)) {
+    throw apiError('A valid SendAm account and supported demo network are required.');
+  }
+  const suffix = crypto.createHash('sha256')
+    .update(`sendam-pitch-wallet:${userId}:${network}`)
+    .digest('hex').slice(0, 32).toUpperCase();
+  const expectedAddress = `DEMO-LOCAL-${network.toUpperCase()}-${suffix}`;
+  if (address !== expectedAddress) throw apiError('This legacy address could not be verified as a SendAm-issued demo wallet.', 403);
+
+  const wallet = await store.mutate((state) => {
+    const existing = findWallet(state.wallets, address);
+    if (existing) return existing;
+    if (state.wallets.length >= WALLET_LIMIT) throw apiError(`The demo supports ${WALLET_LIMIT} wallets maximum.`, 409);
+    const created = {
+      id: crypto.randomUUID(), name: 'WhatsApp demo customer', network,
+      networkTitle: NETWORKS[network].title, token, address,
+      balance: 0, balances: { [token]: 0 }, createdAt: new Date().toISOString(),
+    };
+    state.wallets.unshift(created);
+    return created;
+  });
+  return json(res, 200, {
+    status: 'success', message: 'legacy SendAm demo wallet registered',
+    data: { ...presentWallet(wallet), demo: true }, demo: true,
+  });
+};
+
 const networks = async (_req, res) => {
   const state = await store.read();
   const walletsRemaining = Math.max(0, WALLET_LIMIT - state.wallets.length);
@@ -331,6 +364,7 @@ const handle = async (req, res, url) => {
   if (req.method === 'GET' && url.pathname === '/api/ras/wallets') return listWallets(req, res);
   if (req.method === 'POST' && url.pathname === '/api/ras/balances') return getBalance(req, res);
   if (req.method === 'POST' && url.pathname === '/api/ras/wallets/fund') return fundWallet(req, res);
+  if (req.method === 'POST' && url.pathname === '/api/ras/wallets/import-legacy') return importLegacyWallet(req, res);
   if (req.method === 'POST' && url.pathname === '/api/ras/wallets/send') return internalSend(req, res);
   if (req.method === 'POST' && url.pathname === '/api/ras/trade/swap') return swap(req, res);
   if (req.method === 'GET' && url.pathname === '/api/ras/transactions') return history(req, res, url);

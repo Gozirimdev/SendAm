@@ -42,6 +42,7 @@ const sendLocalCurrencyEstimate = async ({ phoneNumber, user }) => {
 
     let nairaValue;
     if (wallet.provider === 'demo') {
+      await demoWallet.ensureWalletRegistered({ wallet, userId: user.id });
       const balance = await demoWallet.getWalletBalance({ address: wallet.address });
       nairaValue = Number(balance.usdValue) * await getUsdToNairaRate();
     } else if (wallet.primaryChain === 'lisk') {
@@ -260,6 +261,7 @@ const processMessage = async (phoneNumber, whatsappName, incomingText, interacti
     try {
       const wallet = await walletService.createOrGetWallet({ user });
       if (wallet.provider === 'demo') {
+        await demoWallet.ensureWalletRegistered({ wallet, userId: user.id });
         const result = await demoWallet.getWalletBalance({ address: wallet.address });
         const portfolio = Object.entries(result.balances || { [result.token]: result.balance })
           .filter(([, amount]) => Number(amount) > 0)
@@ -329,6 +331,7 @@ const processMessage = async (phoneNumber, whatsappName, incomingText, interacti
     const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
     if (wallet?.provider === 'demo') {
       try {
+        await demoWallet.ensureWalletRegistered({ wallet, userId: user.id });
         const { data: transactions } = await demoWallet.getTransactionHistory({ address: wallet.address });
         const lines = transactions.slice(0, 5).map((tx) => `${tx.type}: ${tx.amount} ${tx.token} · ${tx.status}`);
         await sendTextMessage(phoneNumber, lines.length ? lines.join('\n') : 'No wallet activity yet.');

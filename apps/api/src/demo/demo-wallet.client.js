@@ -85,7 +85,22 @@ const fundWallet = async ({ address }) => {
   return result.data;
 };
 
-const transferWallet = async ({ fromAddress, toAddress, amount, asset, idempotencyKey }) => {
+const ensureWalletRegistered = async ({ wallet, userId }) => {
+  const address = String(wallet?.address || wallet?.publicKey || '');
+  if (!address.startsWith('DEMO-LOCAL-')) return;
+  const parts = String(wallet.network || '').split(':');
+  const network = parts[1];
+  const token = parts[2] || String(wallet.primaryChain || '').toUpperCase();
+  await request('/wallets/import-legacy', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    data: { address, network, token, userId },
+  });
+};
+
+const transferWallet = async ({ fromAddress, toAddress, amount, asset, idempotencyKey, senderWallet, senderUserId, recipientWallet, recipientUserId }) => {
+  await ensureWalletRegistered({ wallet: senderWallet, userId: senderUserId });
+  await ensureWalletRegistered({ wallet: recipientWallet, userId: recipientUserId });
   const result = await request('/wallets/send', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -94,7 +109,8 @@ const transferWallet = async ({ fromAddress, toAddress, amount, asset, idempoten
   return result.data?.transaction;
 };
 
-const swapWallet = async ({ address, fromAsset, toAsset, amount, idempotencyKey }) => {
+const swapWallet = async ({ address, fromAsset, toAsset, amount, idempotencyKey, wallet, userId }) => {
+  await ensureWalletRegistered({ wallet, userId });
   const result = await request('/trade/swap', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -114,4 +130,4 @@ const getTransactionHistory = async ({ address }) => request('/transactions', {
   params: { address },
 });
 
-module.exports = { getAvailableWalletNetworks, generateWallet, getWalletBalance, fundWallet, transferWallet, swapWallet, getNetworkSwapAssets, getTransactionHistory };
+module.exports = { getAvailableWalletNetworks, generateWallet, getWalletBalance, fundWallet, ensureWalletRegistered, transferWallet, swapWallet, getNetworkSwapAssets, getTransactionHistory };

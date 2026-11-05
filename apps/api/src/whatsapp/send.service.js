@@ -157,6 +157,8 @@ const confirmPendingSend = async ({ user, pin }) => {
           toAsset: pending.toAsset,
           amount: pending.amount,
           idempotencyKey: pending.flowToken,
+          wallet,
+          userId: current.id,
         });
         const tx = result.transaction;
         return {
@@ -171,6 +173,12 @@ const confirmPendingSend = async ({ user, pin }) => {
         amount: pending.amount,
         asset: pending.asset,
         idempotencyKey: pending.flowToken,
+        senderWallet: wallet,
+        senderUserId: current.id,
+        recipientWallet: pending.recipientUserId
+          ? await prisma.wallet.findUnique({ where: { userId: pending.recipientUserId } })
+          : null,
+        recipientUserId: pending.recipientUserId,
       });
       if (!transaction) throw new Error('The demo transfer returned no transaction.');
       return {
