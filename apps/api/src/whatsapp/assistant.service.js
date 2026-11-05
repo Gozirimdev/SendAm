@@ -31,7 +31,7 @@ const processMessage = async (phoneNumber, whatsappName, text, interactionId) =>
     await sendWalletAssetPicker(phoneNumber);
     return;
   }
-  if (await handleFundAccountButton({ phoneNumber, user, interactionId })) return;
+  if (await handleFundAccountButton({ phoneNumber, user, interactionId, text })) return;
   if (await createSelectedWallet({ phoneNumber, user, interactionId })) return;
 
   if (await handlePendingPin({ phoneNumber, user, text })) return;

@@ -176,8 +176,10 @@ const sendWalletCreatedMessage = async ({ phoneNumber, user, selection, wallet }
   );
 };
 
-const handleFundAccountButton = async ({ phoneNumber, user, interactionId }) => {
-  if (interactionId !== FUND_ACCOUNT_BUTTON) return false;
+const handleFundAccountButton = async ({ phoneNumber, user, interactionId, text }) => {
+  const command = String(text || '').trim().toLowerCase();
+  const requestedByText = ['fund account', 'fund my account'].includes(command);
+  if (interactionId !== FUND_ACCOUNT_BUTTON && !requestedByText) return false;
   const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
   if (!wallet) {
     await sendTextMessage(phoneNumber, 'Create your SendAm wallet first, then you can check funding options.');
