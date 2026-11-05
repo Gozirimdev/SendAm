@@ -32,6 +32,15 @@ Create `apps/admin/.env`:
 VITE_API_BASE_URL=http://localhost:3002/api
 ```
 
+For the deployed admin site, set `VITE_API_BASE_URL` in its hosting provider to
+the backend API URL ending in `/api` (for example,
+`https://<your-backend-host>/api`) and rebuild the admin site. On the backend
+host, `ADMIN_PASSWORD` must be the exact password used on the login page and
+`JWT_SECRET` must be set to a strong secret. Add the admin site's origin to
+`CORS_ORIGINS`, then redeploy the backend after changing its environment.
+`VITE_API_BASE_URL` is embedded at build time; changing it requires a new admin
+build/deployment.
+
 ## Develop
 
 From the repository root:

@@ -21,7 +21,18 @@ export default function Login() {
         setError('Login failed. Please try again.');
       }
     } catch (err) {
-      const message = err.response?.data?.message || 'Invalid credentials';
+      const status = err.response?.status;
+      let message;
+
+      if (status === 401) {
+        message = 'That password was rejected. Check that it exactly matches ADMIN_PASSWORD in the backend service environment, then redeploy the backend.';
+      } else if (status === 429) {
+        message = 'Too many login attempts. Wait 15 minutes, then try again.';
+      } else if (!err.response) {
+        message = 'Could not reach the admin API. Check VITE_API_BASE_URL in the admin hosting settings and confirm the backend is live with this admin site allowed in CORS_ORIGINS.';
+      } else {
+        message = err.response.data?.message || `Admin sign-in failed (HTTP ${status}). Check the backend logs.`;
+      }
       setError(message);
     } finally {
       setLoading(false);
