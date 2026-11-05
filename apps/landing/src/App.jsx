@@ -3,6 +3,7 @@ import Navbar from './components/Navbar.jsx';
 import Footer from './components/Footer.jsx';
 import Home from './pages/Home.jsx';
 import Onboard from './pages/Onboard.jsx';
+import PaymentConfirm from './pages/PaymentConfirm.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 export default function App() {
@@ -13,6 +14,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/onboard" element={<Onboard />} />
+          <Route path="/confirm-payment" element={<PaymentConfirm />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

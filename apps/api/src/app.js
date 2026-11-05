@@ -7,6 +7,7 @@ const rateLimit = require('express-rate-limit');
 const webhookRoutes = require('./routes/webhook.routes');
 const walletRoutes = require('./routes/wallet.routes');
 const onboardingRoutes = require('./routes/onboarding.routes');
+const paymentConfirmationRoutes = require('./routes/paymentConfirmation.routes');
 const adminRoutes = require('./routes/admin.routes');
 const escrowRoutes = require('./escrow/escrow.routes');
 const complianceRoutes = require('./compliance/compliance.routes');
@@ -129,6 +130,7 @@ if (config.features.walletRestApi) {
 // is an unguessable, single-use, expiring token minted server-side (see
 // assistant.service.js::sendRegistrationLink), not a bare phone number.
 app.use('/api/onboarding', onboardingRoutes);
+app.use('/api/payment-confirmation', paymentConfirmationRoutes);
 
 app.use('/api/admin', adminRoutes);
 app.use('/api/escrow', escrowRoutes);

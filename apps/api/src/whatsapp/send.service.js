@@ -6,6 +6,7 @@ const { verifyPin } = require('../compliance/pin.service');
 const { isValidPin } = require('../utils/validators');
 const faucet = require('../faucet/faucet.service');
 const demoWallet = require('../demo/demo-wallet.client');
+const { sendTextMessage } = require('../services/whatsapp.service');
 
 // The single place a confirmed payment is actually carried out.
 //
@@ -17,6 +18,20 @@ const demoWallet = require('../demo/demo-wallet.client');
 // user actually receives.
 
 const PENDING_SEND_TTL_MS = 10 * 60 * 1000;
+
+const notifyRecipient = async ({ recipientUserId, sender, amount, asset }) => {
+  if (!recipientUserId) return;
+  try {
+    const recipient = await prisma.user.findUnique({ where: { id: recipientUserId } });
+    if (!recipient?.phoneNumber) return;
+    await sendTextMessage(
+      recipient.phoneNumber,
+      `You received ${amount} ${asset} from ${sender.preferredName || 'a SendAm user'}. Your SendAm wallet has been updated.`
+    );
+  } catch (error) {
+    logger.warn(`Transfer completed, but recipient notification failed for user ${recipientUserId}: ${error.message}`);
+  }
+};
 
 const clearPendingSend = (userId) =>
   prisma.user.update({ where: { id: userId }, data: { pendingSend: null } });
@@ -181,6 +196,7 @@ const confirmPendingSend = async ({ user, pin }) => {
         recipientUserId: pending.recipientUserId,
       });
       if (!transaction) throw new Error('The demo transfer returned no transaction.');
+      await notifyRecipient({ recipientUserId: pending.recipientUserId, sender: current, amount: transaction.amount, asset: transaction.token });
       return {
         status: 'sent',
         message: `Transfer complete: ${transaction.amount} ${transaction.token} sent to ${transaction.to}. This was a simulated SendAm transfer.`,
@@ -196,6 +212,9 @@ const confirmPendingSend = async ({ user, pin }) => {
     });
 
     const status = result.transaction.status;
+    if (status === 'success') {
+      await notifyRecipient({ recipientUserId: pending.recipientUserId, sender: current, amount: pending.amount, asset: pending.asset || 'USDC' });
+    }
     const explorer = result.receipt.receiptUrl ? `\n${result.receipt.receiptUrl}` : '';
     const message =
       status === 'success'

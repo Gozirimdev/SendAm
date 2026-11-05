@@ -82,7 +82,7 @@ const resolveDestination = async ({ user, recipient, depth = 0 }) => {
     if (!match || !match.registered) return { ok: false, reason: 'recipient_not_registered', label };
     if (!match.address) return { ok: false, reason: 'recipient_no_wallet', label };
     if (match.user.id === user.id) return { ok: false, reason: 'self_send', label };
-    return { ok: true, destination: match.address, label };
+    return { ok: true, destination: match.address, label, recipientUserId: match.user.id };
   }
 
   return { ok: false, reason: 'unknown_recipient', label };

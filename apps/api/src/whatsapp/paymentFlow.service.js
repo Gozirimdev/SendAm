@@ -1,16 +1,35 @@
-const { sendTextMessage } = require('../services/whatsapp.service');
+const { sendTextMessage, sendUrlButton } = require('../services/whatsapp.service');
 const prisma = require('../common/prisma');
 const logger = require('../utils/logger');
 const config = require('../config/env');
-const { isValidPin } = require('../utils/validators');
 const { resolveDestination, describeFailure } = require('./recipient.service');
-const { confirmPendingSend, clearPendingSend, isExpired } = require('./send.service');
+const { clearPendingSend, isExpired } = require('./send.service');
 const pinFlow = require('./pinFlow.service');
 const demoWallet = require('../demo/demo-wallet.client');
+const roqqu = require('../roqqu/roqqu.client');
 const { phoneCandidates, looksLikePhone } = require('../utils/phone');
 const { hasCompletedKyc } = require('./kycAccess.service');
 
 const CANCEL_WORDS = ['no', 'cancel', 'stop', 'abort', 'nevermind', 'never mind'];
+
+const sendSecurePinLink = async ({ phoneNumber, pending }) => {
+  const url = `${config.landing.baseUrl.replace(/\/$/, '')}/confirm-payment#token=${encodeURIComponent(pending.flowToken)}`;
+  return Boolean(await sendUrlButton(phoneNumber, {
+    bodyText: `Confirm ${pending.amount} ${pending.asset}${pending.toAsset ? ` to ${pending.toAsset}` : ''} securely. Enter the same PIN you set during SendAm verification.`,
+    buttonText: 'Enter PIN',
+    url,
+  }));
+};
+
+const sendPinLinkOrCancel = async ({ phoneNumber, user, pendingSend, description }) => {
+  await prisma.user.update({ where: { id: user.id }, data: { pendingSend: { ...pendingSend, pinSurface: 'web' } } });
+  if (await sendSecurePinLink({ phoneNumber, pending: pendingSend })) return true;
+  await clearPendingSend(user.id);
+  await sendTextMessage(phoneNumber, `I couldn't open secure PIN confirmation, so the ${description} was not started. Please try again shortly.`);
+  return false;
+};
+
+const networkName = (code) => (roqqu.getSupportedWalletNetworks().find((item) => item.network === code)?.label || code).split(' · ')[0];
 
 // Everything that must be true before a user can be asked to authorise a
 // payment. Each failure used to surface either as silence (an unhandled throw
@@ -43,7 +62,9 @@ const requestConfirmation = async ({ phoneNumber, user, intent }) => {
       return;
     }
     if (recipientWallet.primaryChain !== wallet.primaryChain || recipientWallet.network !== wallet.network) {
-      await sendTextMessage(phoneNumber, 'Both SendAm demo wallets must use the same network. Nothing was sent.');
+      const from = String(wallet.network || '').split(':');
+      const to = String(recipientWallet.network || '').split(':');
+      await sendTextMessage(phoneNumber, `These wallets do not match. Your wallet is ${networkName(from[1])} · ${(from[2] || '').toUpperCase()}; the recipient wallet is ${networkName(to[1])} · ${(to[2] || '').toUpperCase()}. Choose a SendAm wallet on the same network and asset. Nothing was sent.`);
       return;
     }
     recipient = { ok: true, destination: recipientWallet.address, label: raw, recipientUserId: recipientWallet.userId };
@@ -52,6 +73,10 @@ const requestConfirmation = async ({ phoneNumber, user, intent }) => {
     if (!recipient.ok) {
       await sendTextMessage(phoneNumber, describeFailure(recipient));
       return;
+    }
+    if (!recipient.recipientUserId) {
+      const matchedWallet = await prisma.wallet.findFirst({ where: { address: recipient.destination }, select: { userId: true } });
+      if (matchedWallet?.userId !== user.id) recipient.recipientUserId = matchedWallet?.userId;
     }
   }
 
@@ -94,40 +119,25 @@ const requestConfirmation = async ({ phoneNumber, user, intent }) => {
     flowToken: pinFlow.newFlowToken(),
     pinAttempts: 0,
     demoTransfer: wallet.provider === 'demo',
-    // Which surface actually asked for the PIN. Recorded rather than inferred
-    // from config, because the Flow can be configured and still fail to send
-    // (an expired token, a Meta outage) — in which case we fall back to chat
-    // and must not later tell the user to tap a button that never arrived.
-    pinSurface: 'chat',
+    // New PIN requests use the expiring secure web form. Chat messages are
+    // never interpreted as PINs for these requests.
+    pinSurface: 'web',
   };
-  await prisma.user.update({ where: { id: user.id }, data: { pendingSend } });
-
-  // Preferred path: PIN entered in an encrypted native form, never in the chat.
-  if (await pinFlow.sendPinFlow({ phoneNumber, pending: pendingSend })) {
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { pendingSend: { ...pendingSend, pinSurface: 'flow' } },
-    });
-    return;
+  if (pendingSend.demoTransfer) {
+    try {
+      const network = String(wallet.network || '').split(':')[1] || wallet.primaryChain;
+      const supportedAssets = await demoWallet.getNetworkSwapAssets({ network });
+      if (!supportedAssets.includes(pendingSend.asset)) {
+        await sendTextMessage(phoneNumber, `${networkName(network)} wallets support ${supportedAssets.join(', ') || 'no transferable assets'} in this SendAm wallet. You selected ${pendingSend.asset}. Choose a matching asset and try again. Nothing was sent.`);
+        return;
+      }
+    } catch (error) {
+      logger.warn(`Could not validate demo transfer asset: ${error.message}`);
+      await sendTextMessage(phoneNumber, 'I could not confirm that asset for this wallet right now. Nothing was sent; please try again shortly.');
+      return;
+    }
   }
-
-  if (!config.whatsapp.allowInChatPin) {
-    await clearPendingSend(user.id);
-    await sendTextMessage(
-      phoneNumber,
-      "I can't take payment PINs securely right now, so I haven't started that payment. Please try again shortly."
-    );
-    logger.error('Refused a send: no PIN Flow configured and ALLOW_IN_CHAT_PIN=false.');
-    return;
-  }
-
-  logger.warn(
-    'Falling back to an in-chat PIN prompt — the PIN will be stored in the user\'s WhatsApp history. Configure WHATSAPP_PIN_FLOW_ID and WHATSAPP_FLOW_PRIVATE_KEY.'
-  );
-  await sendTextMessage(
-    phoneNumber,
-    `Please confirm this payment:\nAmount: ${intent.amount} ${intent.asset}\nTo: ${recipient.label}\n\nReply with your PIN to send, or "no" to cancel.\n⚠️ Delete your PIN message afterwards — it stays in this chat.`
-  );
+  await sendPinLinkOrCancel({ phoneNumber, user, pendingSend, description: 'payment' });
 };
 
 const requestDemoSwapConfirmation = async ({ phoneNumber, user, intent }) => {
@@ -158,19 +168,9 @@ const requestDemoSwapConfirmation = async ({ phoneNumber, user, intent }) => {
       amount: String(intent.amount), asset: fromAsset, toAsset,
       destination: wallet.address, alias: `${fromAsset} to ${toAsset}`,
       requestedAt: new Date(), flowToken: pinFlow.newFlowToken(), pinAttempts: 0,
-      pinSurface: 'chat', demoSwap: true,
+      pinSurface: 'web', demoSwap: true,
     };
-    await prisma.user.update({ where: { id: user.id }, data: { pendingSend } });
-    if (await pinFlow.sendPinFlow({ phoneNumber, pending: pendingSend })) {
-      await prisma.user.update({ where: { id: user.id }, data: { pendingSend: { ...pendingSend, pinSurface: 'flow' } } });
-      return;
-    }
-    if (!config.whatsapp.allowInChatPin) {
-      await clearPendingSend(user.id);
-      await sendTextMessage(phoneNumber, 'I can’t accept PINs securely right now, so I have not started the swap. Please try again shortly.');
-      return;
-    }
-    await sendTextMessage(phoneNumber, `Please confirm this simulated swap:\n${intent.amount} ${fromAsset} to ${toAsset}\nThe demo applies an illustrative 0.5% fee. Reply with your payment PIN to confirm, or CANCEL to stop.`);
+    await sendPinLinkOrCancel({ phoneNumber, user, pendingSend, description: 'swap' });
   } catch (error) {
     logger.warn(`Could not prepare demo swap for ${phoneNumber}: ${error.message}`);
     await sendTextMessage(phoneNumber, 'I could not prepare that simulated swap right now. No funds were changed. Please try again shortly.');
@@ -195,29 +195,28 @@ const handlePendingPin = async ({ phoneNumber, user, text }) => {
     return true;
   }
 
-  // When this payment was sent as a Flow the PIN arrives over the encrypted
-  // endpoint, never as a message. Anything typed here is a mistake — and must
-  // not be treated as a PIN attempt, or a user who types their PIN out of
-  // habit would have it sitting in the chat *and* burn an attempt.
-  if (pending.pinSurface === 'flow') {
-    await sendTextMessage(
-      phoneNumber,
-      'Tap "Confirm payment" on the message above to enter your PIN securely — please don\'t type it here. Reply "no" to cancel.'
-    );
+  // New web and legacy Flow requests accept PINs only through their secure
+  // form endpoints. Anything typed here must never be mistaken for a PIN.
+  if (pending.pinSurface !== 'web') {
+    const securePending = {
+      ...pending,
+      flowToken: pending.flowToken || pinFlow.newFlowToken(),
+      pinSurface: 'web',
+    };
+    await prisma.user.update({ where: { id: user.id }, data: { pendingSend: securePending } });
+    if (!await sendSecurePinLink({ phoneNumber, pending: securePending })) {
+      await clearPendingSend(user.id);
+      await sendTextMessage(phoneNumber, 'I could not open secure PIN confirmation, so this payment was cancelled. Nothing was sent. Please start again shortly.');
+      return true;
+    }
+    await sendTextMessage(phoneNumber, 'For your security, approve this payment using the Enter PIN button. Use the same PIN you set during verification; do not send it in this chat.');
     return true;
   }
 
-  // In-chat fallback. Ignore obvious non-PINs rather than spending an attempt.
-  if (!isValidPin(trimmed)) {
-    await sendTextMessage(
-      phoneNumber,
-      'Your PIN is 4 to 6 digits. Reply with it to confirm the payment, or "no" to cancel.'
-    );
-    return true;
-  }
-
-  const result = await confirmPendingSend({ user, pin: trimmed });
-  await sendTextMessage(phoneNumber, result.message);
+  await sendTextMessage(
+    phoneNumber,
+    'Tap "Enter PIN" on the secure SendAm link above. Use the same PIN you set during verification; please do not send it in this chat. Reply "cancel" to stop.'
+  );
   return true;
 };
 
