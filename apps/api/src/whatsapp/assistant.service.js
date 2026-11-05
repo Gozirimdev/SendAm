@@ -103,6 +103,15 @@ const processMessage = async (phoneNumber, whatsappName, incomingText, interacti
   }
 
   const normalizedInput = text.toLowerCase();
+  if (normalizedInput === '/') {
+    if (!await hasCompletedKyc(user)) {
+      await promptForKycOrWallet({ phoneNumber, user });
+      return;
+    }
+    await menuService.sendMainMenu(phoneNumber);
+    return;
+  }
+
   const asksForButtons = /\b(buttons?|options?|wallet menu|show (me )?(the )?menu|what can i do)\b/.test(normalizedInput);
   if (asksForButtons) {
     if (!await hasCompletedKyc(user)) {
