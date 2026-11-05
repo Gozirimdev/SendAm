@@ -4,7 +4,7 @@ This folder is a self-contained demo. It does not import the main SendAm app, us
 
 ## Pitch mode
 
-The default mode is simulated. It lets a presenter create up to 20 wallets, shows a non-blockchain `DEMO-*` address, and adds a simulated $50 credit in the selected coin using approximate display prices. Transfers are disabled by the server. Do not send real funds to demo addresses.
+This folder is a standalone simulation. It does not call Roqqu or any blockchain. It lets a presenter create up to 20 wallets, shows a clearly fake `DEMO-*` address, and adds a simulated $50 credit in the selected coin using illustrative prices. Demo funds can be transferred only between wallets registered in this demo, on the same network and token. External addresses are rejected by the server. No real funds move; never deposit to a demo address.
 
 Wallet records are saved in `data/wallets.json`, inside this folder, and are excluded from Git. To reset the demo and its 20-wallet limit, stop the server and remove that file.
 
@@ -30,17 +30,29 @@ npm start
 
 Open `http://127.0.0.1:4178`.
 
-## Optional Roqqu address creation
+## Demo API routes
 
-By default, addresses are simulated. To have this demo request actual addresses from Roqqu, set `ROQQU_DEMO_MODE=live` and provide `ROQQU_API_KEY` in this folder's `.env`. Set `ROQQU_MODE=test` with the Test API key or `ROQQU_MODE=live` with the Live API key. The key stays server-side and is never sent to the browser. Roqqu requests may still fail while Cloudflare challenges the Render or local server request.
+All endpoints below are implemented locally in this folder and return `demo: true`. Their `/api/ras/` prefix and request shapes help demonstrate the intended integration; they are not Roqqu endpoints.
 
-Even in Roqqu mode, the $50 credit is simulated and transfers remain disabled. The app clearly distinguishes a real Roqqu address from demo balances; do not use this pitch demo to receive deposits.
+| Method | Route | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/ras/networks` | List simulated supported networks |
+| `POST` | `/api/ras/wallets/generate-wallet` | Create a fake wallet and credit its demo ledger with $50 equivalent |
+| `GET` | `/api/ras/wallets` | List demo wallets (maximum 20) |
+| `POST` | `/api/ras/balances` | Read a demo wallet's ledger balance; JSON body: `{ "address": "DEMO-…" }` |
+| `POST` | `/api/ras/wallets/send` | Transfer between two registered demo wallets only |
+| `GET` | `/api/ras/transactions?address=DEMO-…` | Read demo wallet activity |
+| `GET` | `/api/ras/prices` | Return illustrative conversion prices |
+| `POST` | `/api/ras/trade/swap` | Returns `403`; swaps are outside this demo |
+
+Wallet creation accepts `{ "network": "erc20", "customer": { "email": "ada@example.com", "first_name": "Ada", "last_name": "Okafor" } }`. Internal sends accept `{ "from_address": "DEMO-…", "to": "DEMO-…", "amount": 0.001 }`. A recipient must be another wallet in this same demo and use the same network/token.
 
 ## Scope
 
 - Customer name, email, and supported network selection
 - Wallet address shown in the customer chat preview and wallet list
 - Simulated $50 starting credit converted to the selected coin for display
-- Copy address action
+- Copy address action, balance view, and local transaction history
+- Internal SendAm-demo transfers, checked and applied atomically on the server
 - Hard server-side limit of 20 wallets
-- No sends, withdrawals, trades, or real balance changes
+- No real Roqqu calls, deposits, withdrawals, swaps, or blockchain balance changes

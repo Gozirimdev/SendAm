@@ -10,6 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/account.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -23,17 +24,17 @@
           <div class="eyebrow"><span class="eyebrow-line"></span> WALLET ONBOARDING</div>
           <h1>A wallet, ready<br /><span>in a few taps.</span></h1>
           <p>Create a wallet on a supported network and see how SendAm welcomes a customer. Each demo wallet starts with a simulated $50 credit.</p>
-          <div class="safety-note"><span class="shield">✓</span><span><strong>Pitch mode only.</strong> Demo addresses and balances are not for deposits. Sending is disabled.</span></div>
+          <div class="safety-note"><span class="shield">✓</span><span><strong>Pitch mode only.</strong> Addresses and balances are simulated. Sends stay inside this demo and never reach a blockchain.</span></div>
         </section>
 
         <section class="workspace" aria-label="Wallet creation demo">
           <div class="create-card">
             <div class="card-heading">
               <div><div class="section-kicker">GET STARTED</div><h2>Create a wallet</h2></div>
-              <div class="step-badge"><span>01</span> OF 01</div>
+          <div class="step-badge"><span>01</span> OF 01</div>
             </div>
 
-            <form id="wallet-form" novalidate>
+            <form id="wallet-form">
               <div class="name-row">
                 <label>First name<input name="firstName" autocomplete="given-name" placeholder="e.g. Ada" maxlength="80" required /></label>
                 <label>Last name<input name="lastName" autocomplete="family-name" placeholder="e.g. Okafor" maxlength="80" required /></label>
@@ -42,8 +43,8 @@
               <label>Choose a network
                 <span class="select-wrap"><select id="network" name="network" required></select><span class="select-chevron">⌄</span></span>
               </label>
-              <div class="credit-preview"><div class="credit-icon">$</div><div><strong>$50 demo credit</strong><span>Added in the selected coin when the wallet is created</span></div><span class="credit-tag">SIMULATED</span></div>
-              <button class="create-button" id="create-button" type="submit"><span>Create demo wallet</span><span class="button-arrow">→</span></button>
+              <div class="credit-preview"><div class="credit-icon">$</div><div><strong>$50 starting credit</strong><span>Simulated in the selected coin when created</span></div><span class="credit-tag">DEMO</span></div>
+              <button class="create-button" id="create-button" type="submit"><span>Create SendAm wallet</span><span class="button-arrow">→</span></button>
               <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
               <p class="fine-print">Your details are used to create this demo wallet and are not shown in the public wallet list.</p>
             </form>
@@ -57,17 +58,41 @@
               <div class="chat-body" id="chat-body">
                 <div class="chat-time">TODAY</div>
                 <div class="chat-bubble bot">Hi there! 👋 Welcome to SendAm. Create a wallet to get started. I’ll send your address right here.</div>
-                <div class="chat-button">Create wallet <span>↗</span></div>
+                <button class="chat-button chat-create-button" id="chat-create-button" type="button">Create wallet <span>↗</span></button>
                 <div class="chat-bubble customer" id="customer-message" hidden></div>
                 <div class="chat-bubble bot result-bubble" id="result-message" hidden></div>
                 <div class="chat-button address-button" id="address-message" hidden></div>
                 <div class="chat-credit" id="credit-message" hidden></div>
-                <div class="transfer-locked" id="transfer-locked" hidden><span>↗</span><span><strong>Transfers unavailable</strong><small>This pitch demo cannot send funds.</small></span><b>LOCKED</b></div>
+                <div class="transfer-locked" id="transfer-locked" hidden><span>↗</span><span><strong>Send inside SendAm</strong><small>Only other demo wallets can receive.</small></span><b>DEMO</b></div>
               </div>
               <div class="chat-compose"><span>Message SendAm…</span><i>＋</i><i class="mic">●</i></div>
             </div>
-            <div class="flow-caption"><span class="caption-check">✓</span> Address shown in chat preview <span class="caption-dot">·</span> transfers locked</div>
+            <div class="flow-caption"><span class="caption-check">✓</span> Simulated wallet flow <span class="caption-dot">·</span> internal demo sends only</div>
           </aside>
+        </section>
+
+        <section class="account-section">
+          <div class="wallets-heading"><div><div class="section-kicker">SENDAM ACCOUNT</div><h2>Wallet &amp; internal send</h2></div><span class="list-caption">DEMO LEDGER · no blockchain transfer</span></div>
+          <div class="account-grid">
+            <div class="account-card">
+              <label for="active-wallet">Active wallet</label>
+              <select id="active-wallet" class="account-select"><option value="">Create a wallet to begin</option></select>
+              <div class="account-balance"><span id="active-symbol">—</span><strong id="active-balance">0</strong></div>
+              <div class="usd-balance" id="active-usd">$0.00 simulated</div>
+              <div class="active-address"><span id="active-address">Your demo wallet address appears here</span><button class="copy-button" id="copy-active" type="button" disabled>Copy</button></div>
+              <div class="demo-credit-label">$50 simulated starting credit · transfers stay inside SendAm</div>
+            </div>
+            <div class="send-card">
+              <div class="send-title"><div><h3>Send to a SendAm wallet</h3><p>Only wallets in this demo can receive these simulated funds.</p></div><span class="send-icon">↗</span></div>
+              <form id="send-form">
+                <label>Recipient wallet address<input id="recipient-address" name="to" list="demo-addresses" placeholder="DEMO-…" autocomplete="off" required /><datalist id="demo-addresses"></datalist></label>
+                <div class="send-amount-row"><label>Amount<input id="send-amount" name="amount" inputmode="decimal" type="number" min="0.00000001" step="any" placeholder="0.00" required /></label><div class="token-chip" id="send-token">Select a wallet</div></div>
+                <button class="send-button" id="send-button" type="submit" disabled>Send inside SendAm <span>→</span></button>
+                <p class="send-message" id="send-message" role="status" aria-live="polite"></p>
+              </form>
+            </div>
+          </div>
+          <div class="transactions-card"><div class="transactions-heading"><h3>Recent activity</h3><span>SIMULATED</span></div><div id="transaction-list" class="transaction-list"><div class="empty-transactions">Create a wallet to see its activity.</div></div></div>
         </section>
 
         <section class="wallets-section">

@@ -1,0 +1,212 @@
+const crypto = require('node:crypto');
+const store = require('./store');
+
+const WALLET_LIMIT = 20;
+const STARTING_CREDIT_USD = 50;
+const NETWORKS = {
+  bitcoin: { title: 'Bitcoin', symbol: 'BTC', usdPrice: 100_000 },
+  erc20: { title: 'Ethereum (ERC-20)', symbol: 'ETH', usdPrice: 2_500 },
+  bep20: { title: 'BNB Smart Chain (BEP-20)', symbol: 'USDT', usdPrice: 1 },
+  trc20: { title: 'TRON (TRC-20)', symbol: 'USDT', usdPrice: 1 },
+  litecoin: { title: 'Litecoin', symbol: 'LTC', usdPrice: 100 },
+  dogecoin: { title: 'Dogecoin', symbol: 'DOGE', usdPrice: 0.25 },
+  ripple: { title: 'XRP', symbol: 'XRP', usdPrice: 2.5 },
+  solana: { title: 'Solana', symbol: 'SOL', usdPrice: 150 },
+  base: { title: 'Base', symbol: 'USDC', usdPrice: 1 },
+};
+
+const apiError = (message, status = 400) => Object.assign(new Error(message), { status });
+const json = (res, status, payload) => {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(JSON.stringify(payload));
+};
+
+const readBody = async (req) => {
+  let raw = '';
+  for await (const chunk of req) {
+    raw += chunk;
+    if (Buffer.byteLength(raw) > 8_000) throw apiError('Request is too large.', 413);
+  }
+  try {
+    return JSON.parse(raw || '{}');
+  } catch {
+    throw apiError('Please send valid JSON.');
+  }
+};
+
+const findWallet = (wallets, address) => wallets.find((wallet) => wallet.address.toLowerCase() === String(address || '').trim().toLowerCase());
+const presentWallet = (wallet) => ({
+  id: wallet.id,
+  name: wallet.name,
+  network: wallet.network,
+  networkTitle: wallet.networkTitle,
+  token: wallet.token,
+  address: wallet.address,
+  balance: wallet.balance,
+  usdValue: Number((wallet.balance * NETWORKS[wallet.network].usdPrice).toFixed(2)),
+  demo: true,
+});
+
+const networks = async (_req, res) => {
+  const data = Object.entries(NETWORKS).map(([network, item]) => ({
+    network,
+    title: item.title,
+    token: item.symbol,
+    status: 1,
+    send: 1,
+    receive: 1,
+    generate: 1,
+    simulated: true,
+  }));
+  return json(res, 200, { status: 'success', message: 'demo networks retrieved', data, demo: true });
+};
+
+const createWallet = async (req, res) => {
+  const body = await readBody(req);
+  const network = String(body.network || '').toLowerCase();
+  const asset = NETWORKS[network];
+  if (!asset) throw apiError('Unsupported demo network.');
+
+  let customer = body.customer;
+  if (typeof customer === 'string') {
+    try { customer = JSON.parse(customer); } catch { throw apiError('Customer details must be valid JSON.'); }
+  }
+  const email = String(customer?.email || '').trim().toLowerCase();
+  const firstName = String(customer?.first_name || customer?.firstName || '').trim();
+  const lastName = String(customer?.last_name || customer?.lastName || '').trim();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !firstName || !lastName) {
+    throw apiError('Customer email, first name, and last name are required.');
+  }
+
+  const created = await store.mutate((state) => {
+    if (state.wallets.length >= WALLET_LIMIT) throw apiError(`The demo supports ${WALLET_LIMIT} wallets maximum.`, 409);
+    const balance = Number((50 / asset.usdPrice).toPrecision(8));
+    const wallet = {
+      id: crypto.randomUUID(),
+      name: `${firstName} ${lastName}`,
+      email,
+      network,
+      networkTitle: asset.title,
+      token: asset.symbol,
+      address: `DEMO-${network.toUpperCase()}-${crypto.randomBytes(7).toString('hex').toUpperCase()}`,
+      balance,
+      createdAt: new Date().toISOString(),
+    };
+    state.wallets.unshift(wallet);
+    state.transactions.unshift({
+      id: crypto.randomUUID(),
+      type: 'demo_credit',
+      status: 'completed',
+      amount: balance,
+      token: asset.symbol,
+      from: 'SendAm Demo Reserve',
+      to: wallet.address,
+      network,
+      createdAt: wallet.createdAt,
+      reference: `DEMO-${crypto.randomBytes(5).toString('hex').toUpperCase()}`,
+      note: '$50 simulated starting credit',
+    });
+    return wallet;
+  });
+
+  return json(res, 201, {
+    status: 'success',
+    message: 'demo wallet generated successfully',
+    data: { address: created.address, wallet: presentWallet(created), demo: true },
+  });
+};
+
+const listWallets = async (_req, res) => {
+  const state = await store.read();
+  return json(res, 200, { status: 'success', data: state.wallets.map(presentWallet), limit: WALLET_LIMIT, demo: true });
+};
+
+const getBalance = async (req, res) => {
+  const body = await readBody(req);
+  const state = await store.read();
+  const wallet = findWallet(state.wallets, body.address);
+  if (!wallet) throw apiError('That address is not a SendAm demo wallet. External addresses cannot use demo funds.', 404);
+  const result = presentWallet(wallet);
+  return json(res, 200, {
+    status: 'success',
+    message: 'demo balance retrieved',
+    data: { address: result.address, token: result.token, balance: result.balance, usdValue: result.usdValue, demo: true },
+  });
+};
+
+const internalSend = async (req, res) => {
+  const body = await readBody(req);
+  const amount = Number(body.amount);
+  if (!Number.isFinite(amount) || amount <= 0) throw apiError('Enter an amount greater than zero.');
+  const fromAddress = String(body.from || body.from_address || '').trim();
+  const toAddress = String(body.to || '').trim();
+  if (!fromAddress || !toAddress) throw apiError('Select a SendAm wallet and enter the recipient wallet address.');
+  if (fromAddress.toLowerCase() === toAddress.toLowerCase()) throw apiError('Choose a different recipient wallet.');
+
+  const transaction = await store.mutate((state) => {
+    const sender = findWallet(state.wallets, fromAddress);
+    const recipient = findWallet(state.wallets, toAddress);
+    if (!sender || !recipient) throw apiError('Transfers only work between wallets created in this SendAm demo.', 403);
+    if (sender.network !== recipient.network || sender.token !== recipient.token) {
+      throw apiError(`Both demo wallets must use the same network and ${sender.token} token.`);
+    }
+    const precision = sender.token === 'BTC' ? 8 : 6;
+    const roundedAmount = Number(amount.toFixed(precision));
+    if (roundedAmount <= 0 || roundedAmount > sender.balance) throw apiError(`Insufficient ${sender.token} demo balance.`);
+    sender.balance = Number((sender.balance - roundedAmount).toFixed(precision));
+    recipient.balance = Number((recipient.balance + roundedAmount).toFixed(precision));
+    const record = {
+      id: crypto.randomUUID(),
+      type: 'send',
+      status: 'completed',
+      amount: roundedAmount,
+      token: sender.token,
+      from: sender.address,
+      to: recipient.address,
+      fromName: sender.name,
+      toName: recipient.name,
+      network: sender.network,
+      createdAt: new Date().toISOString(),
+      reference: `DEMO-${crypto.randomBytes(6).toString('hex').toUpperCase()}`,
+      note: 'Internal SendAm demo transfer',
+    };
+    state.transactions.unshift(record);
+    return record;
+  });
+  return json(res, 200, { status: 'success', message: 'demo transfer completed inside SendAm', data: { transaction, demo: true } });
+};
+
+const history = async (_req, res, url) => {
+  const address = String(url.searchParams.get('address') || '').trim();
+  const state = await store.read();
+  if (address && !findWallet(state.wallets, address)) throw apiError('That address is not a SendAm demo wallet.', 404);
+  const transactions = state.transactions.filter((tx) => !address || tx.from.toLowerCase() === address.toLowerCase() || tx.to.toLowerCase() === address.toLowerCase());
+  return json(res, 200, { status: 'success', data: transactions.slice(0, 100), demo: true });
+};
+
+const prices = async (_req, res) => json(res, 200, {
+  status: 'success',
+  message: 'illustrative demo prices',
+  data: Object.fromEntries(Object.values(NETWORKS).map((item) => [item.symbol.toLowerCase(), item.usdPrice])),
+  demo: true,
+});
+
+const handle = async (req, res, url) => {
+  if (req.method === 'GET' && url.pathname === '/api/ras/networks') return networks(req, res);
+  if (req.method === 'POST' && url.pathname === '/api/ras/wallets/generate-wallet') return createWallet(req, res);
+  if (req.method === 'GET' && url.pathname === '/api/ras/wallets') return listWallets(req, res);
+  if (req.method === 'POST' && url.pathname === '/api/ras/balances') return getBalance(req, res);
+  if (req.method === 'POST' && url.pathname === '/api/ras/wallets/send') return internalSend(req, res);
+  if (req.method === 'GET' && url.pathname === '/api/ras/transactions') return history(req, res, url);
+  if (req.method === 'GET' && url.pathname === '/api/ras/prices') return prices(req, res);
+  if (req.method === 'POST' && url.pathname === '/api/ras/trade/swap') {
+    throw apiError('Trading is not included in this pitch demo. Demo funds can only be sent between SendAm demo wallets.', 403);
+  }
+  return null;
+};
+
+module.exports = { handle };
