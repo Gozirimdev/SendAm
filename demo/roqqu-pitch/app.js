@@ -221,7 +221,7 @@ walletForm.addEventListener('submit', async (event) => {
     });
     setCustomerPreview(result.data.wallet);
     formMessage.className = 'form-message success';
-    formMessage.textContent = 'Wallet created. The address and starting credit are simulated; transfers are SendAm-demo-only.';
+    formMessage.textContent = 'Wallet created. This simulated address cannot receive crypto; transfers stay inside the SendAm preview.';
     walletForm.reset();
     await refresh({ preferredAddress: result.data.address });
   } catch (error) {

@@ -83,7 +83,7 @@ const sendRegistrationLink = async ({ phoneNumber, user }) => {
 const sendFirstWelcome = async ({ phoneNumber, user }) => {
   const name = user.preferredName || user.whatsappName;
   const bodyText = config.demoWallet.baseUrl
-    ? `Hi${name ? ` ${name}` : ''}! 👋 Welcome to SendAm's pitch demo. Tap below to create a simulated wallet and try the flow. No real funds move.`
+    ? `Hi${name ? ` ${name}` : ''}! 👋 Welcome to SendAm. Tap below to create a simulated wallet and explore the experience. This wallet cannot receive real crypto.`
     : `Hi${name ? ` ${name}` : ''}! 👋 Welcome to SendAm. Send and receive money right here on WhatsApp. Tap below to create your wallet and get started.`;
   await sendReplyButtons(phoneNumber, {
     bodyText,
@@ -112,13 +112,13 @@ const sendWalletAssetPicker = async (phoneNumber) => {
         rows.push({
           id: `sendam_ras_${network.network}`,
           title: network.label,
-          description: 'Simulated SendAm pitch wallet',
+          description: 'Simulated SendAm wallet',
         });
       }
     } catch (error) {
       logger.warn(`Could not load demo wallet networks: ${error.message}`);
       for (const network of roqqu.getSupportedWalletNetworks()) {
-        rows.push({ id: `sendam_ras_${network.network}`, title: network.label, description: 'Simulated pitch wallet' });
+        rows.push({ id: `sendam_ras_${network.network}`, title: network.label, description: 'Simulated wallet' });
       }
     }
   } else if (config.roqqu.apiKey) {
@@ -159,7 +159,7 @@ const sendWalletCreatedMessage = async ({ phoneNumber, user, selection, wallet }
   if (wallet.provider === 'demo') {
     const onboardingUrl = await createRegistrationLink({ user });
     await sendUrlButton(phoneNumber, {
-      bodyText: `Your ${selection.label} SendAm demo wallet address is ready:\n${wallet.address || wallet.publicKey}\n\nThis address is simulated for the pitch. Continue to SendAm verification and setup when you're ready.`,
+      bodyText: `Your ${selection.label} SendAm wallet address is ready:\n${wallet.address || wallet.publicKey}\n\nThis is a simulated address and cannot receive real crypto. Continue to SendAm verification and setup when you're ready.`,
       buttonText: 'Complete KYC',
       url: onboardingUrl,
     });
@@ -184,7 +184,7 @@ const handleFundAccountButton = async ({ phoneNumber, user, interactionId }) => 
       const balance = await demoWallet.getWalletBalance({ address: wallet.address });
       await sendTextMessage(
         phoneNumber,
-        `Your pitch demo wallet has ${balance.balance} ${balance.token} available in the simulator (about $${Number(balance.usdValue).toFixed(2)}). These are simulated funds for SendAm demo wallets only.`
+        `Your simulated SendAm wallet has ${balance.balance} ${balance.token} available (about $${Number(balance.usdValue).toFixed(2)}). These funds work only between wallets in this simulation.`,
       );
     } catch (error) {
       logger.warn(`Could not load demo funding balance for ${phoneNumber}: ${error.message}`);
