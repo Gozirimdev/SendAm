@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
 
+# npm ci runs the API's prisma generate postinstall in both jobs.
+# Generation needs a URL to load the config, but never connects to this DB.
+env:
+  DATABASE_URL: postgresql://user:pass@localhost:5432/test
+
 jobs:
   backend:
     name: Backend tests
