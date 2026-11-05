@@ -4,7 +4,7 @@
   "private": true,
   "description": "Standalone SendAm wallet and internal-transfer simulation for pitches.",
   "scripts": {
-    "start": "node --env-file=.env server.js"
+    "start": "node server.js"
   },
   "engines": {
     "node": ">=20.6"

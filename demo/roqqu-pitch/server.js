@@ -1,9 +1,28 @@
 const fs = require('node:fs/promises');
+const fsSync = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const rasSimulator = require('./api/ras-simulator');
 
 const ROOT = __dirname;
+
+// Load the ignored local .env when present, while allowing Render to configure
+// the service entirely through dashboard environment variables.
+try {
+  const envText = fsSync.readFileSync(path.join(ROOT, '.env'), 'utf8');
+  for (const line of envText.split(/\r?\n/)) {
+    const match = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+    if (!match || process.env[match[1]] !== undefined) continue;
+    let value = match[2];
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1);
+    }
+    process.env[match[1]] = value;
+  }
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
+
 const HOST = process.env.DEMO_HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT) || 4178;
 const CONTENT_TYPES = {
