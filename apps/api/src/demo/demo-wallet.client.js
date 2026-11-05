@@ -68,4 +68,13 @@ const generateWallet = async ({ network, customer, userId }) => {
   }
 };
 
-module.exports = { getAvailableWalletNetworks, generateWallet };
+const getWalletBalance = async ({ address }) => {
+  const result = await request('/balances', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    data: { address },
+  });
+  return result.data;
+};
+
+module.exports = { getAvailableWalletNetworks, generateWallet, getWalletBalance };

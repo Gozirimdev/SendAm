@@ -15,7 +15,7 @@ const {
 } = require('./assistant.helpers');
 const {
   resolveUser, WALLET_CREATE_BUTTON, sendFirstWelcome, sendWalletAssetPicker, startNameCollection,
-  createSelectedWallet, handlePendingRoqquWallet, handlePendingFlow,
+  createSelectedWallet, handleFundAccountButton, handlePendingRoqquWallet, handlePendingFlow,
   handleGetStartedReply,
 } = require('./walletOnboarding.service');
 const { requestConfirmation, handlePendingPin } = require('./paymentFlow.service');
@@ -30,6 +30,7 @@ const processMessage = async (phoneNumber, whatsappName, text, interactionId) =>
     await sendWalletAssetPicker(phoneNumber);
     return;
   }
+  if (await handleFundAccountButton({ phoneNumber, user, interactionId })) return;
   if (await createSelectedWallet({ phoneNumber, user, interactionId })) return;
 
   if (await handlePendingPin({ phoneNumber, user, text })) return;

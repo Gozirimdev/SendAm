@@ -16,6 +16,7 @@ const ROQQU_CUSTOMER_FLOW = 'roqqu_wallet_customer';
 const GET_STARTED_TTL_MS = 15 * 60 * 1000;
 const REGISTRATION_TOKEN_TTL_MS = 30 * 60 * 1000;
 const WALLET_CREATE_BUTTON = 'sendam_create_wallet';
+const FUND_ACCOUNT_BUTTON = 'sendam_fund_account';
 const NAME_PITCH = "Hey! I'm SendAm - send and receive crypto right here on WhatsApp, no exchange or app needed. What should I call you?";
 
 const resolveUser = async (phoneNumber, whatsappName) => {
@@ -160,6 +161,33 @@ const sendWalletCreatedMessage = async ({ phoneNumber, user, selection, wallet }
     phoneNumber,
     `Congratulations${user.preferredName ? `, ${user.preferredName}` : ''}! Your ${selection.label} wallet address is ready:\n${wallet.address || wallet.publicKey}\n\nNext, set your 4–6 digit payment PIN securely here: ${pinSetupUrl}\nDeposits and transfers are not enabled in SendAm for this network yet, so please do not send funds to this address.`
   );
+};
+
+const handleFundAccountButton = async ({ phoneNumber, user, interactionId }) => {
+  if (interactionId !== FUND_ACCOUNT_BUTTON) return false;
+  const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
+  if (!wallet) {
+    await sendTextMessage(phoneNumber, 'Create your SendAm wallet first, then you can check funding options.');
+    return true;
+  }
+  if (wallet.provider === 'demo') {
+    try {
+      const balance = await demoWallet.getWalletBalance({ address: wallet.address });
+      await sendTextMessage(
+        phoneNumber,
+        `Your pitch demo wallet has ${balance.balance} ${balance.token} available in the simulator (about $${Number(balance.usdValue).toFixed(2)}). These are simulated funds for SendAm demo wallets only.`
+      );
+    } catch (error) {
+      logger.warn(`Could not load demo funding balance for ${phoneNumber}: ${error.message}`);
+      await sendTextMessage(phoneNumber, 'I could not load the demo funding balance. This address may not be connected to the pitch simulator, so no funds were added.');
+    }
+    return true;
+  }
+  await sendTextMessage(
+    phoneNumber,
+    'Funding is not enabled for this wallet network yet. Please do not send funds to this address.'
+  );
+  return true;
 };
 
 const createRoqquWallet = async ({ phoneNumber, user, network, customer }) => {
@@ -361,4 +389,4 @@ const handleGetStartedReply = async ({ phoneNumber, user, text }) => {
   return true;
 };
 
-module.exports = { resolveUser, WALLET_CREATE_BUTTON, sendFirstWelcome, sendWalletAssetPicker, startNameCollection, createSelectedWallet, handlePendingRoqquWallet, handlePendingFlow, handleGetStartedReply };
+module.exports = { resolveUser, WALLET_CREATE_BUTTON, FUND_ACCOUNT_BUTTON, sendFirstWelcome, sendWalletAssetPicker, startNameCollection, createSelectedWallet, handleFundAccountButton, handlePendingRoqquWallet, handlePendingFlow, handleGetStartedReply };
