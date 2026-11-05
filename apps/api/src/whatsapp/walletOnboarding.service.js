@@ -9,6 +9,7 @@ const { isValidName } = require('../utils/validators');
 const custody = require('../custody/custody.client');
 const roqqu = require('../roqqu/roqqu.client');
 const demoWallet = require('../demo/demo-wallet.client');
+const { hasCompletedKyc } = require('./kycAccess.service');
 
 const PENDING_FLOW_TTL_MS = 15 * 60 * 1000;
 const COLLECT_NAME_FLOW = 'collect_name';
@@ -173,10 +174,6 @@ const sendWalletCreatedMessage = async ({ phoneNumber, user, selection, wallet }
       buttonText: 'Complete KYC',
       url: onboardingUrl,
     });
-    await sendReplyButtons(phoneNumber, {
-      bodyText: 'Your wallet is ready. Tap below to add its one-time simulated $100 USD equivalent balance.',
-      buttons: [{ id: FUND_ACCOUNT_BUTTON, title: 'Fund account' }],
-    });
     return;
   }
   const pinSetupUrl = await createRegistrationLink({ user });
@@ -193,6 +190,10 @@ const handleFundAccountButton = async ({ phoneNumber, user, interactionId, text 
   const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
   if (!wallet) {
     await sendTextMessage(phoneNumber, 'Create your SendAm wallet first, then you can check funding options.');
+    return true;
+  }
+  if (!await hasCompletedKyc(user)) {
+    await sendKycLink({ phoneNumber, user });
     return true;
   }
   if (wallet.provider === 'demo') {

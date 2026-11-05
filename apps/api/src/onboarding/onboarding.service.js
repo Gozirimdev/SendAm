@@ -1,9 +1,8 @@
 const prisma = require('../common/prisma');
-const { sendReplyButtons } = require('../services/whatsapp.service');
+const { sendTextMessage } = require('../services/whatsapp.service');
 const { hashPin } = require('../compliance/pin.service');
 const config = require('../config/env');
-
-const FUND_ACCOUNT_BUTTON = 'sendam_fund_account';
+const menuService = require('../whatsapp/menu.service');
 
 // Looks up the user a registration token belongs to, without mutating
 // anything — used by the GET the browser form makes on load to prefill the
@@ -95,10 +94,11 @@ const provisionWallet = async ({ token }) => {
   const wallet = existingWallet;
   const hasPasskey = Boolean(await prisma.webauthnCredential.findFirst({ where: { userId: updated.id } }));
 
-  await sendReplyButtons(updated.phoneNumber, {
-    bodyText: `Congratulations${updated.preferredName ? `, ${updated.preferredName}` : ''}! Your SendAm verification and wallet setup are complete. Your payment PIN is set${hasPasskey ? ' and your passkey is enabled' : ''}.\n\nWallet address: ${wallet.address}\n\nTap below to check funding options.`,
-    buttons: [{ id: FUND_ACCOUNT_BUTTON, title: 'Fund account' }],
-  });
+  await sendTextMessage(
+    updated.phoneNumber,
+    `Congratulations${updated.preferredName ? `, ${updated.preferredName}` : ''}! Your SendAm verification and wallet setup are complete. Your payment PIN is set${hasPasskey ? ' and your passkey is enabled' : ''}.\n\nWallet address: ${wallet.address}`,
+  );
+  await menuService.sendMainMenu(updated.phoneNumber);
 
   return { user: updated, wallet };
 };
@@ -107,5 +107,4 @@ module.exports = {
   findByRegistrationToken,
   saveSetup,
   provisionWallet,
-  FUND_ACCOUNT_BUTTON,
 };

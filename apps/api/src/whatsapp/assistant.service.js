@@ -1,5 +1,5 @@
 const walletService = require('../account/account.service');
-const { tokenToNaira } = require('../pricing/pricing.service');
+const { tokenToNaira, getUsdToNairaRate } = require('../pricing/pricing.service');
 const { sendTextMessage } = require('../services/whatsapp.service');
 const prisma = require('../common/prisma');
 const logger = require('../utils/logger');
@@ -8,6 +8,8 @@ const config = require('../config/env');
 const { writeAuditLog } = require('../common/audit.service');
 const faucet = require('../faucet/faucet.service');
 const demoWallet = require('../demo/demo-wallet.client');
+const menuService = require('./menu.service');
+const { hasCompletedKyc } = require('./kycAccess.service');
 const conversationRouter = require('./conversationRouter');
 const conversationService = require('../ai/conversation.service');
 const {
@@ -21,8 +23,94 @@ const {
 } = require('./walletOnboarding.service');
 const { requestConfirmation, handlePendingPin } = require('./paymentFlow.service');
 
-const processMessage = async (phoneNumber, whatsappName, text, interactionId) => {
+const promptForKycOrWallet = async ({ phoneNumber, user }) => {
+  const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
+  if (!wallet) {
+    await sendWalletAssetPicker(phoneNumber);
+    return;
+  }
+  await sendKycLink({ phoneNumber, user });
+};
+
+const sendLocalCurrencyEstimate = async ({ phoneNumber, user }) => {
+  try {
+    const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
+    if (!wallet) {
+      await sendTextMessage(phoneNumber, 'Create your SendAm wallet first to see its local-currency value.');
+      return;
+    }
+
+    let nairaValue;
+    if (wallet.provider === 'demo') {
+      const balance = await demoWallet.getWalletBalance({ address: wallet.address });
+      nairaValue = Number(balance.usdValue) * await getUsdToNairaRate();
+    } else if (wallet.primaryChain === 'lisk') {
+      const balances = await walletService.tokenBalances({ wallet });
+      const values = await Promise.all(balances.map((item) => tokenToNaira({
+        amount: item.amount,
+        usdPrice: item.usdPrice,
+        symbol: item.symbol,
+      })));
+      nairaValue = values.filter(Number.isFinite).reduce((total, value) => total + value, 0);
+    }
+
+    if (!Number.isFinite(nairaValue)) {
+      await sendTextMessage(phoneNumber, 'I can’t estimate a local-currency value for this wallet network yet.');
+      return;
+    }
+    const formatted = new Intl.NumberFormat('en-NG', {
+      style: 'currency', currency: 'NGN', maximumFractionDigits: 2,
+    }).format(nairaValue);
+    await sendTextMessage(phoneNumber, `Estimated wallet value: ${formatted}. This is an indicative conversion only; exchanging or cashing out is not enabled here.`);
+  } catch (error) {
+    logger.warn(`Could not calculate local currency value for ${user.id}: ${error.message}`);
+    await sendTextMessage(phoneNumber, 'I couldn’t calculate the local-currency estimate right now. Please try again shortly.');
+  }
+};
+
+const processMessage = async (phoneNumber, whatsappName, incomingText, interactionId) => {
+  let text = String(incomingText || '').trim();
   const user = await resolveUser(phoneNumber, whatsappName);
+
+  const menuAction = menuService.actionForInteraction(interactionId);
+  if (menuAction) {
+    if (!await hasCompletedKyc(user)) {
+      await promptForKycOrWallet({ phoneNumber, user });
+      return;
+    }
+    if (menuAction === 'fund') {
+      await handleFundAccountButton({ phoneNumber, user, interactionId, text });
+      return;
+    }
+    if (menuAction === 'transfer') {
+      const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
+      await sendTextMessage(phoneNumber, wallet?.provider === 'demo'
+        ? 'Transfers from WhatsApp aren’t enabled for preview wallets yet. In the SendAm preview, you can transfer only to another SendAm demo wallet on the same network.'
+        : 'To start a transfer, type: Send <amount> <asset> to <phone number or wallet address>. I’ll ask you to confirm before sending.');
+      return;
+    }
+    if (menuAction === 'swap') {
+      await sendTextMessage(phoneNumber, 'Asset swaps are not enabled in WhatsApp yet. No exchange has been started.');
+      return;
+    }
+    if (menuAction === 'localValue') {
+      await sendLocalCurrencyEstimate({ phoneNumber, user });
+      return;
+    }
+    text = menuAction === 'balance' ? 'balance'
+      : menuAction === 'receive' ? 'receive'
+        : menuAction === 'history' ? 'history' : text;
+  }
+
+  const normalizedInput = text.toLowerCase();
+  if (['menu', 'help', 'wallet menu'].includes(normalizedInput)) {
+    if (!await hasCompletedKyc(user)) {
+      await promptForKycOrWallet({ phoneNumber, user });
+      return;
+    }
+    await menuService.sendMainMenu(phoneNumber);
+    return;
+  }
 
   // Handle WhatsApp interactive replies before pending text-entry flows so a
   // button click always performs its own action instead of being parsed as a
@@ -48,6 +136,12 @@ const processMessage = async (phoneNumber, whatsappName, text, interactionId) =>
 
   if (['create wallet', 'create my wallet', 'get started', 'generate a wallet for me', 'generate wallet'].includes(normalized)) {
     await sendWalletAssetPicker(phoneNumber);
+    return;
+  }
+
+  const isWalletAction = /\b(balance|fund account|fund my account|send|transfer|swap|convert|naira|currency value|history|transactions|receive|address)\b/.test(normalized);
+  if (isWalletAction && !await hasCompletedKyc(user)) {
+    await promptForKycOrWallet({ phoneNumber, user });
     return;
   }
 
@@ -183,6 +277,18 @@ const processMessage = async (phoneNumber, whatsappName, text, interactionId) =>
   }
 
   if (normalized.includes('history') || normalized.includes('transactions')) {
+    const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
+    if (wallet?.provider === 'demo') {
+      try {
+        const { data: transactions } = await demoWallet.getTransactionHistory({ address: wallet.address });
+        const lines = transactions.slice(0, 5).map((tx) => `${tx.type}: ${tx.amount} ${tx.token} · ${tx.status}`);
+        await sendTextMessage(phoneNumber, lines.length ? lines.join('\n') : 'No wallet activity yet.');
+      } catch (error) {
+        logger.warn(`Demo transaction history lookup failed for ${phoneNumber}: ${error.message}`);
+        await sendTextMessage(phoneNumber, 'I couldn’t load your wallet activity right now. Please try again shortly.');
+      }
+      return;
+    }
     const transactions = await prisma.transaction.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: 'desc' },

@@ -85,4 +85,9 @@ const fundWallet = async ({ address }) => {
   return result.data;
 };
 
-module.exports = { getAvailableWalletNetworks, generateWallet, getWalletBalance, fundWallet };
+const getTransactionHistory = async ({ address }) => request('/transactions', {
+  method: 'GET',
+  params: { address },
+});
+
+module.exports = { getAvailableWalletNetworks, generateWallet, getWalletBalance, fundWallet, getTransactionHistory };
