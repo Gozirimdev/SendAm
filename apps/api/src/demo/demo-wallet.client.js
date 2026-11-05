@@ -16,7 +16,10 @@ const request = async (path, options = {}) => {
       ...options,
       headers: { Accept: 'application/json', ...(options.headers || {}) },
     });
-    if (data?.status !== 'success' || data?.demo !== true) {
+    const isDemoResponse = data?.demo === true
+      || data?.data?.demo === true
+      || data?.data?.wallet?.demo === true;
+    if (data?.status !== 'success' || !isDemoResponse) {
       throw new Error(data?.message || 'The demo service returned an invalid response.');
     }
     return data;

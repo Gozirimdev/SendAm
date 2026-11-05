@@ -115,6 +115,7 @@ const createWallet = async (req, res) => {
     status: 'success',
     message: 'demo wallet generated successfully',
     data: { address: created.address, wallet: presentWallet(created), demo: true },
+    demo: true,
   });
 };
 
@@ -159,6 +160,7 @@ const fundWallet = async (req, res) => {
     status: 'success',
     message: result.fundedNow ? 'simulated wallet funded' : 'simulated wallet was already funded',
     data: { ...result.wallet, fundedNow: result.fundedNow, demo: true },
+    demo: true,
   });
 };
 
@@ -177,6 +179,7 @@ const getBalance = async (req, res) => {
     status: 'success',
     message: 'demo balance retrieved',
     data: { address: result.address, token: result.token, balance: result.balance, usdValue: result.usdValue, demo: true },
+    demo: true,
   });
 };
 
