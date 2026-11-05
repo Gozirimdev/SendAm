@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const walletService = require('../account/account.service');
-const { sendTextMessage, sendListMessage, sendReplyButtons } = require('../services/whatsapp.service');
+const { sendTextMessage, sendListMessage, sendReplyButtons, sendUrlButton } = require('../services/whatsapp.service');
 const prisma = require('../common/prisma');
 const logger = require('../utils/logger');
 const sendamAi = require('../sendamAi/sendamAi.client');
@@ -147,14 +147,12 @@ const sendWalletAssetPicker = async (phoneNumber) => {
 
 const sendWalletCreatedMessage = async ({ phoneNumber, user, selection, wallet }) => {
   if (wallet.provider === 'demo') {
-    const localFallback = String(wallet.address || wallet.publicKey || '').startsWith('DEMO-LOCAL-');
-    const demoCreditMessage = localFallback
-      ? 'A $50 simulated pitch credit is shown for demonstration. This fallback address is not registered in the simulator transfer ledger yet.'
-      : 'A $50 simulated credit has been added. Demo transfers are limited to SendAm demo wallets.';
-    await sendTextMessage(
-      phoneNumber,
-      `🎉 Your ${selection.label} SendAm demo wallet is ready:\n${wallet.address || wallet.publicKey}\n\n${demoCreditMessage} This is a pitch demo: the address is fake, cannot receive real crypto, and no real money moves.`
-    );
+    const onboardingUrl = await createRegistrationLink({ user });
+    await sendUrlButton(phoneNumber, {
+      bodyText: `Your ${selection.label} SendAm demo wallet address is ready:\n${wallet.address || wallet.publicKey}\n\nThis address is simulated for the pitch. Continue to SendAm verification and setup when you're ready.`,
+      buttonText: 'Complete KYC',
+      url: onboardingUrl,
+    });
     return;
   }
   const pinSetupUrl = await createRegistrationLink({ user });

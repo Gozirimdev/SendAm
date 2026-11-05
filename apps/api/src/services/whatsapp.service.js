@@ -86,6 +86,27 @@ const sendReplyButtons = async (to, { bodyText, buttons }) =>
     'reply button message'
   );
 
+// Opens a URL directly from a WhatsApp interactive CTA button. Used for the
+// expiring SendAm onboarding/KYC link after a demo wallet is created.
+const sendUrlButton = async (to, { bodyText, buttonText, url }) =>
+  postMessage(
+    {
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to,
+      type: 'interactive',
+      interactive: {
+        type: 'cta_url',
+        body: { text: bodyText },
+        action: {
+          name: 'cta_url',
+          parameters: { display_text: buttonText, url },
+        },
+      },
+    },
+    'URL button message'
+  );
+
 /**
  * Sends an interactive Flow message — the button that opens a native form
  * inside WhatsApp. Used for PIN entry so the PIN is never typed into the chat
@@ -152,6 +173,7 @@ module.exports = {
   sendTextMessage,
   sendListMessage,
   sendReplyButtons,
+  sendUrlButton,
   sendFlowMessage,
   configured,
   checkHealth,
