@@ -22,7 +22,7 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
 
   const existing = await prisma.wallet.findUnique({ where: { userId: owner.id } });
   if (existing) return withIdAlias(existing);
-  if (provider !== 'roqqu' && !chain) {
+  if (!['roqqu', 'demo'].includes(provider) && !chain) {
     throw new Error('Choose a supported wallet network before creating a new wallet.');
   }
 
