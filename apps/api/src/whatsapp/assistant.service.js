@@ -113,6 +113,18 @@ const processMessage = async (phoneNumber, whatsappName, incomingText, interacti
     return;
   }
 
+  // Treat wallet-action requests as a request to open the action menu. The
+  // menu's interactive rows then perform the selected action after KYC.
+  const isWalletAction = /\b(balance|fund|funding|top\s*up|add money|deposit|send|transfer|swap|exchange|convert|naira|local currency|cash ?out|history|transactions|receive|address|payment)\b/.test(normalizedInput);
+  if (isWalletAction && !parseSendCommand(text)) {
+    if (!await hasCompletedKyc(user)) {
+      await promptForKycOrWallet({ phoneNumber, user });
+      return;
+    }
+    await menuService.sendMainMenu(phoneNumber);
+    return;
+  }
+
   // A standalone asset name commonly means the user wants to choose a wallet.
   // Open the current interactive picker instead of returning stale AI copy.
   if (/^(btc|bitcoin|eth|ethereum|usdc|usdt|sol|solana|xrp|ripple|ltc|litecoin|doge|dogecoin)$/i.test(normalizedInput)) {
@@ -144,12 +156,6 @@ const processMessage = async (phoneNumber, whatsappName, incomingText, interacti
 
   if (['create wallet', 'create my wallet', 'get started', 'generate a wallet for me', 'generate wallet'].includes(normalized)) {
     await sendWalletAssetPicker(phoneNumber);
-    return;
-  }
-
-  const isWalletAction = /\b(balance|fund account|fund my account|send|transfer|swap|convert|naira|currency value|history|transactions|receive|address)\b/.test(normalized);
-  if (isWalletAction && !await hasCompletedKyc(user)) {
-    await promptForKycOrWallet({ phoneNumber, user });
     return;
   }
 
