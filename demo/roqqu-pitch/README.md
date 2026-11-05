@@ -4,9 +4,9 @@ This folder is a self-contained demo. It does not import the main SendAm app, us
 
 ## Simulation
 
-This folder is a standalone simulation. It does not call Roqqu or any blockchain. It supports up to 20 simulated wallets. After wallet creation, **Fund account** can be used once to set the balance to a $100 USD equivalent in the selected asset, using illustrative prices. Simulated balances can be transferred only between wallets registered in this preview, on the same network and token. External addresses are rejected by the server. These addresses cannot receive real crypto.
+This folder is a standalone simulation. It does not call Roqqu or any blockchain. It supports up to 100 simulated wallets. After wallet creation, **Fund account** can be used once to set the balance to a $100 USD equivalent in the selected asset, using illustrative prices. Simulated balances can be transferred only between wallets registered in this preview, on the same network and token. External addresses are rejected by the server. These addresses cannot receive real crypto.
 
-Wallet records are saved in `data/wallets.json`, inside this folder, and are excluded from Git. To reset the demo and its 20-wallet limit, stop the server and remove that file.
+Wallet records are saved in `data/wallets.json`, inside this folder, and are excluded from Git. To reset the demo and its 100-wallet limit, stop the server and remove that file.
 
 ## Run locally
 
@@ -43,7 +43,7 @@ All endpoints below are implemented locally in this folder and return `demo: tru
 | `GET` | `/api/ras/networks` | List simulated supported networks |
 | `POST` | `/api/ras/wallets/generate-wallet` | Create a simulated wallet with a zero balance |
 | `POST` | `/api/ras/wallets/fund` | Set a wallet's balance to a $100 USD equivalent once |
-| `GET` | `/api/ras/wallets` | List demo wallets (maximum 20) |
+| `GET` | `/api/ras/wallets` | List demo wallets (maximum 100) |
 | `POST` | `/api/ras/balances` | Read a demo wallet's ledger balance; JSON body: `{ "address": "DEMO-…" }` |
 | `POST` | `/api/ras/wallets/send` | Transfer between two registered demo wallets only |
 | `GET` | `/api/ras/transactions?address=DEMO-…` | Read demo wallet activity |
@@ -59,5 +59,5 @@ Wallet creation accepts `{ "network": "erc20", "customer": { "email": "ada@examp
 - One-time $100 USD-equivalent funding converted to the selected coin
 - Copy address action, balance view, and local transaction history
 - Internal SendAm-demo transfers, checked and applied atomically on the server
-- Hard server-side limit of 20 wallets
+- Hard server-side limit of 100 wallets
 - No real Roqqu calls, deposits, withdrawals, swaps, or blockchain balance changes

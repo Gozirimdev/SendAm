@@ -107,8 +107,8 @@ const sendWalletAssetPicker = async (phoneNumber) => {
   }
   if (config.demoWallet.baseUrl) {
     const demoWalletCount = await prisma.wallet.count({ where: { provider: 'demo' } });
-    if (demoWalletCount >= 20) {
-      await sendTextMessage(phoneNumber, 'The SendAm wallet preview has reached its 20-wallet limit, so I can’t create another demo wallet right now.');
+    if (demoWalletCount >= 100) {
+      await sendTextMessage(phoneNumber, 'The SendAm wallet preview has reached its 100-wallet limit, so I can’t create another demo wallet right now.');
       return;
     }
     try {
@@ -126,7 +126,7 @@ const sendWalletAssetPicker = async (phoneNumber) => {
       await sendTextMessage(
         phoneNumber,
         full
-          ? 'The SendAm wallet preview has reached its 20-wallet limit, so I can’t create another demo wallet right now.'
+          ? 'The SendAm wallet preview has reached its 100-wallet limit, so I can’t create another demo wallet right now.'
           : 'The SendAm wallet preview is temporarily unavailable, so I can’t offer wallet options right now. Please try again shortly.',
       );
       return;
@@ -233,8 +233,8 @@ const createRoqquWallet = async ({ phoneNumber, user, network, customer }) => {
     });
   } catch (error) {
     logger.warn(`${provider} wallet creation failed for ${phoneNumber}: ${error.message}`);
-    const message = provider === 'demo' && /20-wallet limit|supports 20 wallets/i.test(error.message)
-      ? 'The SendAm wallet preview has reached its 20-wallet limit, so I could not create another demo wallet.'
+    const message = provider === 'demo' && /100-wallet limit|supports 100 wallets/i.test(error.message)
+      ? 'The SendAm wallet preview has reached its 100-wallet limit, so I could not create another demo wallet.'
       : `I could not create that ${provider === 'demo' ? 'demo' : 'Roqqu'} wallet right now. Please try again shortly. Your wallet has not been created.`;
     await sendTextMessage(phoneNumber, message);
     return;

@@ -38,7 +38,7 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
 
     if (provider === 'demo') {
       const demoWalletCount = await tx.wallet.count({ where: { provider: 'demo' } });
-      if (demoWalletCount >= 20) throw new Error('The SendAm wallet preview is limited to 20 wallets.');
+      if (demoWalletCount >= 100) throw new Error('The SendAm wallet preview is limited to 100 wallets.');
     }
 
     let address;

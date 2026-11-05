@@ -11,7 +11,7 @@ const activeWalletSelect = document.querySelector('#active-wallet');
 const toast = document.querySelector('#toast');
 let wallets = [];
 let activeAddress = '';
-let walletLimit = 20;
+let walletLimit = 100;
 
 const formatUsd = (value) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(value);
 const formatToken = (amount, token) => `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 }).format(amount)} ${token}`;

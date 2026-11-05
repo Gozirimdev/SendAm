@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
 const store = require('./store');
 
-const WALLET_LIMIT = 20;
+const WALLET_LIMIT = 100;
 const FUNDING_AMOUNT_USD = 100;
 const NETWORKS = {
   bitcoin: { title: 'Bitcoin', symbol: 'BTC', usdPrice: 100_000 },

@@ -78,5 +78,5 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(`SendAm wallet pitch demo running at http://${HOST}:${PORT}`);
   console.log('Simulation mode: fake addresses, demo balances, and SendAm-internal transfers only.');
-  console.log('Wallet creation limit: 20.');
+  console.log('Wallet creation limit: 100.');
 });
