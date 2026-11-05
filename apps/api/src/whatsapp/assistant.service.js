@@ -7,6 +7,7 @@ const sendamAi = require('../sendamAi/sendamAi.client');
 const config = require('../config/env');
 const { writeAuditLog } = require('../common/audit.service');
 const faucet = require('../faucet/faucet.service');
+const demoWallet = require('../demo/demo-wallet.client');
 const conversationRouter = require('./conversationRouter');
 const conversationService = require('../ai/conversation.service');
 const {
@@ -118,6 +119,14 @@ const processMessage = async (phoneNumber, whatsappName, text, interactionId) =>
   if (normalized.includes('balance')) {
     try {
       const wallet = await walletService.createOrGetWallet({ user });
+      if (wallet.provider === 'demo') {
+        const result = await demoWallet.getWalletBalance({ address: wallet.address });
+        await sendTextMessage(
+          phoneNumber,
+          `Available balance: ${result.balance} ${result.token} (about $${Number(result.usdValue).toFixed(2)}). This is a simulated balance. In the SendAm preview, transfers are limited to SendAm wallets on the same network.`
+        );
+        return;
+      }
       if (wallet.primaryChain !== 'lisk') {
         await sendTextMessage(phoneNumber, 'Balance checks are not enabled for this wallet network yet.');
         return;

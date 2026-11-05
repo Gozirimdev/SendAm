@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 const store = require('./store');
 
 const WALLET_LIMIT = 20;
-const STARTING_CREDIT_USD = 50;
+const FUNDING_AMOUNT_USD = 100;
 const NETWORKS = {
   bitcoin: { title: 'Bitcoin', symbol: 'BTC', usdPrice: 100_000 },
   erc20: { title: 'Ethereum (ERC-20)', symbol: 'ETH', usdPrice: 2_500 },
@@ -48,6 +48,7 @@ const presentWallet = (wallet) => ({
   address: wallet.address,
   balance: wallet.balance,
   usdValue: Number((wallet.balance * NETWORKS[wallet.network].usdPrice).toFixed(2)),
+  funded: Boolean(wallet.fundedAt),
   demo: true,
 });
 
@@ -84,7 +85,7 @@ const createWallet = async (req, res) => {
 
   const created = await store.mutate((state) => {
     if (state.wallets.length >= WALLET_LIMIT) throw apiError(`The demo supports ${WALLET_LIMIT} wallets maximum.`, 409);
-    const balance = Number((50 / asset.usdPrice).toPrecision(8));
+    const balance = 0;
     const wallet = {
       id: crypto.randomUUID(),
       // WhatsApp users' submitted details are required by the flow, but only
@@ -98,19 +99,6 @@ const createWallet = async (req, res) => {
       createdAt: new Date().toISOString(),
     };
     state.wallets.unshift(wallet);
-    state.transactions.unshift({
-      id: crypto.randomUUID(),
-      type: 'demo_credit',
-      status: 'completed',
-      amount: balance,
-      token: asset.symbol,
-      from: 'SendAm Demo Reserve',
-      to: wallet.address,
-      network,
-      createdAt: wallet.createdAt,
-      reference: `DEMO-${crypto.randomBytes(5).toString('hex').toUpperCase()}`,
-      note: '$50 simulated starting credit',
-    });
     return wallet;
   });
 
@@ -118,6 +106,50 @@ const createWallet = async (req, res) => {
     status: 'success',
     message: 'demo wallet generated successfully',
     data: { address: created.address, wallet: presentWallet(created), demo: true },
+  });
+};
+
+const fundWallet = async (req, res) => {
+  const body = await readBody(req);
+  const address = String(body.address || '').trim();
+  if (!address) throw apiError('Choose a SendAm wallet to fund.');
+
+  const result = await store.mutate((state) => {
+    const wallet = findWallet(state.wallets, address);
+    if (!wallet) throw apiError('Only wallets created in this SendAm preview can be funded.', 403);
+    const asset = NETWORKS[wallet.network];
+    if (!asset) throw apiError('This wallet network is not supported for preview funding.', 400);
+
+    if (wallet.fundedAt) {
+      return { wallet: presentWallet(wallet), fundedNow: false };
+    }
+
+    const targetBalance = Number((FUNDING_AMOUNT_USD / asset.usdPrice).toPrecision(8));
+    const amount = Math.max(0, Number((targetBalance - Number(wallet.balance || 0)).toPrecision(8)));
+    if (amount > 0) {
+      wallet.balance = Number((Number(wallet.balance || 0) + amount).toPrecision(8));
+      state.transactions.unshift({
+        id: crypto.randomUUID(),
+        type: 'demo_fund',
+        status: 'completed',
+        amount,
+        token: wallet.token,
+        from: 'SendAm Simulated Funding',
+        to: wallet.address,
+        network: wallet.network,
+        createdAt: new Date().toISOString(),
+        reference: `DEMO-${crypto.randomBytes(5).toString('hex').toUpperCase()}`,
+        note: '$100 equivalent one-time simulated funding',
+      });
+    }
+    wallet.fundedAt = new Date().toISOString();
+    return { wallet: presentWallet(wallet), fundedNow: amount > 0 };
+  });
+
+  return json(res, 200, {
+    status: 'success',
+    message: result.fundedNow ? 'simulated wallet funded' : 'simulated wallet was already funded',
+    data: { ...result.wallet, fundedNow: result.fundedNow, demo: true },
   });
 };
 
@@ -201,6 +233,7 @@ const handle = async (req, res, url) => {
   if (req.method === 'POST' && url.pathname === '/api/ras/wallets/generate-wallet') return createWallet(req, res);
   if (req.method === 'GET' && url.pathname === '/api/ras/wallets') return listWallets(req, res);
   if (req.method === 'POST' && url.pathname === '/api/ras/balances') return getBalance(req, res);
+  if (req.method === 'POST' && url.pathname === '/api/ras/wallets/fund') return fundWallet(req, res);
   if (req.method === 'POST' && url.pathname === '/api/ras/wallets/send') return internalSend(req, res);
   if (req.method === 'GET' && url.pathname === '/api/ras/transactions') return history(req, res, url);
   if (req.method === 'GET' && url.pathname === '/api/ras/prices') return prices(req, res);

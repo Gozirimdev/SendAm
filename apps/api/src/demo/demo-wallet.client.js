@@ -1,7 +1,6 @@
 const axios = require('axios');
 const config = require('../config/env');
 const roqqu = require('../roqqu/roqqu.client');
-const fakeWalletAddress = require('./fake-wallet-address');
 
 const baseUrl = () => {
   if (!config.demoWallet.baseUrl) throw new Error('The SendAm demo wallet service is not configured.');
@@ -40,32 +39,22 @@ const generateWallet = async ({ network, customer, userId }) => {
   const selected = roqqu.getSupportedWalletNetworks().find((item) => item.network === network);
   if (!selected) throw new Error('Choose a supported demo network.');
 
-  try {
-    const result = await request('/wallets/generate-wallet', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      data: {
-        network,
-        customer: {
-          email: customer.email,
-          first_name: customer.first_name,
-          last_name: customer.last_name,
-        },
-        source: 'whatsapp',
-      },
-    });
-    const address = result.data?.address;
-    if (!address) throw new Error('The demo service did not return a wallet address.');
-    return { address, network, ...selected, source: 'simulator' };
-  } catch (error) {
-    console.warn(`[SendAm demo] Simulator wallet create failed; assigning local fake address: ${error.message}`);
-    return {
-      address: fakeWalletAddress.forCustomer({ userId, network }),
+  const result = await request('/wallets/generate-wallet', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    data: {
       network,
-      ...selected,
-      source: 'local-fallback',
-    };
-  }
+      customer: {
+        email: customer.email,
+        first_name: customer.first_name,
+        last_name: customer.last_name,
+      },
+      source: 'whatsapp',
+    },
+  });
+  const address = result.data?.address;
+  if (!address) throw new Error('The demo service did not return a wallet address.');
+  return { address, network, ...selected, source: 'simulator' };
 };
 
 const getWalletBalance = async ({ address }) => {
@@ -77,4 +66,13 @@ const getWalletBalance = async ({ address }) => {
   return result.data;
 };
 
-module.exports = { getAvailableWalletNetworks, generateWallet, getWalletBalance };
+const fundWallet = async ({ address }) => {
+  const result = await request('/wallets/fund', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    data: { address },
+  });
+  return result.data;
+};
+
+module.exports = { getAvailableWalletNetworks, generateWallet, getWalletBalance, fundWallet };

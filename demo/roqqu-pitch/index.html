@@ -43,7 +43,7 @@
               <label>Choose a network
                 <span class="select-wrap"><select id="network" name="network" required></select><span class="select-chevron">⌄</span></span>
               </label>
-              <div class="credit-preview"><div class="credit-icon">$</div><div><strong>$50 starting credit</strong><span>Simulated in the selected coin when created</span></div><span class="credit-tag">DEMO</span></div>
+              <div class="credit-preview"><div class="credit-icon">$</div><div><strong>$100 equivalent funding</strong><span>Claim once after wallet creation</span></div><span class="credit-tag">SIMULATED</span></div>
               <button class="create-button" id="create-button" type="submit"><span>Create SendAm wallet</span><span class="button-arrow">→</span></button>
               <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
               <p class="fine-print">Your details are used to create this demo wallet and are not shown in the public wallet list.</p>
@@ -80,7 +80,8 @@
               <div class="account-balance"><span id="active-symbol">—</span><strong id="active-balance">0</strong></div>
               <div class="usd-balance" id="active-usd">$0.00 simulated</div>
               <div class="active-address"><span id="active-address">Your demo wallet address appears here</span><button class="copy-button" id="copy-active" type="button" disabled>Copy</button></div>
-              <div class="demo-credit-label">$50 simulated starting credit · transfers stay inside SendAm</div>
+              <button class="demo-credit-label" id="fund-account-button" type="button" disabled>Fund account · $100 equivalent</button>
+              <p class="fund-message" id="fund-message" role="status" aria-live="polite"></p>
             </div>
             <div class="send-card">
               <div class="send-title"><div><h3>Send to a SendAm wallet</h3><p>Only wallets in this demo can receive these simulated funds.</p></div><span class="send-icon">↗</span></div>

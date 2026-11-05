@@ -163,6 +163,10 @@ const sendWalletCreatedMessage = async ({ phoneNumber, user, selection, wallet }
       buttonText: 'Complete KYC',
       url: onboardingUrl,
     });
+    await sendReplyButtons(phoneNumber, {
+      bodyText: 'Your wallet is ready. Tap below to add its one-time simulated $100 USD equivalent balance.',
+      buttons: [{ id: FUND_ACCOUNT_BUTTON, title: 'Fund account' }],
+    });
     return;
   }
   const pinSetupUrl = await createRegistrationLink({ user });
@@ -181,14 +185,14 @@ const handleFundAccountButton = async ({ phoneNumber, user, interactionId }) => 
   }
   if (wallet.provider === 'demo') {
     try {
-      const balance = await demoWallet.getWalletBalance({ address: wallet.address });
+      const balance = await demoWallet.fundWallet({ address: wallet.address });
       await sendTextMessage(
         phoneNumber,
-        `Your simulated SendAm wallet has ${balance.balance} ${balance.token} available (about $${Number(balance.usdValue).toFixed(2)}). These funds work only between wallets in this simulation.`,
+        `Your one-time simulated funding ${balance.fundedNow ? 'is complete' : 'was already claimed'}. Current balance: ${balance.balance} ${balance.token} (about $${Number(balance.usdValue).toFixed(2)}). In the SendAm preview, transfers are limited to another SendAm wallet on the same network.`,
       );
     } catch (error) {
       logger.warn(`Could not load demo funding balance for ${phoneNumber}: ${error.message}`);
-      await sendTextMessage(phoneNumber, 'I could not load the demo funding balance. This address may not be connected to the pitch simulator, so no funds were added.');
+      await sendTextMessage(phoneNumber, 'I could not load simulated funding for this address. It may not be connected to SendAm’s wallet preview, so no funds were added.');
     }
     return true;
   }

@@ -5,6 +5,8 @@ const createButton = document.querySelector('#create-button');
 const chatCreateButton = document.querySelector('#chat-create-button');
 const formMessage = document.querySelector('#form-message');
 const sendMessage = document.querySelector('#send-message');
+const fundButton = document.querySelector('#fund-account-button');
+const fundMessage = document.querySelector('#fund-message');
 const activeWalletSelect = document.querySelector('#active-wallet');
 const toast = document.querySelector('#toast');
 let wallets = [];
@@ -112,13 +114,13 @@ const renderActivity = (transactions) => {
     item.className = 'transaction-row';
     const icon = document.createElement('span');
     icon.className = `transaction-icon ${tx.type === 'send' ? (tx.from.toLowerCase() === activeAddress.toLowerCase() ? 'outgoing' : 'incoming') : 'credit'}`;
-    icon.textContent = tx.type === 'demo_credit' ? '$' : (tx.from.toLowerCase() === activeAddress.toLowerCase() ? '↑' : '↓');
+    const isCredit = tx.type === 'demo_credit' || tx.type === 'demo_fund';
+    icon.textContent = isCredit ? '$' : (tx.from.toLowerCase() === activeAddress.toLowerCase() ? '↑' : '↓');
     const description = document.createElement('span');
     description.className = 'transaction-description';
     const title = document.createElement('strong');
-    const isCredit = tx.type === 'demo_credit';
     const outgoing = tx.from.toLowerCase() === activeAddress.toLowerCase() && !isCredit;
-    title.textContent = isCredit ? 'Starting demo credit' : `${outgoing ? 'Sent to' : 'Received from'} ${outgoing ? tx.toName : tx.fromName}`;
+    title.textContent = tx.type === 'demo_fund' ? 'SendAm simulated funding' : (tx.type === 'demo_credit' ? 'Legacy demo credit' : `${outgoing ? 'Sent to' : 'Received from'} ${outgoing ? tx.toName : tx.fromName}`);
     const detail = document.createElement('small');
     detail.textContent = `${new Date(tx.createdAt).toLocaleString()} · ${tx.reference} · simulated`;
     description.append(title, detail);
@@ -139,6 +141,8 @@ const setActiveWallet = async (address) => {
   document.querySelector('#active-usd').textContent = `${formatUsd(wallet?.usdValue || 0)} simulated demo value`;
   document.querySelector('#active-address').textContent = wallet?.address || 'Your demo wallet address appears here';
   document.querySelector('#copy-active').disabled = !wallet;
+  fundButton.disabled = !wallet || Boolean(wallet.funded);
+  fundButton.textContent = wallet?.funded ? 'Funding already claimed' : 'Fund account · $100 equivalent';
   document.querySelector('#send-token').textContent = wallet ? wallet.token : 'Select a wallet';
   document.querySelector('#send-button').disabled = !wallet || wallets.length < 2;
 
@@ -183,7 +187,7 @@ const setCustomerPreview = (wallet) => {
   result.replaceChildren();
   const success = document.createElement('strong');
   success.textContent = `Your ${wallet.networkTitle} wallet is ready!`;
-  result.append(success, document.createElement('br'), document.createTextNode('Your simulated starting credit is ready too.'));
+  result.append(success, document.createElement('br'), document.createTextNode('Use Fund account to add a $100 equivalent simulated balance.'));
   result.hidden = false;
   const addressMessage = document.querySelector('#address-message');
   addressMessage.replaceChildren(document.createTextNode('Wallet address  '));
@@ -192,7 +196,7 @@ const setCustomerPreview = (wallet) => {
   addressMessage.append(code);
   addressMessage.hidden = false;
   const credit = document.querySelector('#credit-message');
-  credit.textContent = `+$50.00 demo credit · ${formatToken(wallet.balance, wallet.token)}`;
+  credit.textContent = 'Simulated address · cannot receive real crypto';
   credit.hidden = false;
   const transferStatus = document.querySelector('#transfer-locked');
   transferStatus.classList.add('internal-only');
@@ -282,6 +286,27 @@ document.querySelector('#copy-active').addEventListener('click', async () => {
     showToast('Demo wallet address copied');
   } catch {
     showToast('Clipboard access is unavailable in this browser');
+  }
+});
+
+fundButton.addEventListener('click', async () => {
+  const wallet = wallets.find((item) => item.address === activeAddress);
+  if (!wallet) return;
+  fundButton.disabled = true;
+  fundMessage.className = 'fund-message';
+  fundMessage.textContent = 'Adding simulated funds…';
+  try {
+    const result = await request('/api/ras/wallets/fund', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ address: wallet.address }),
+    });
+    fundMessage.className = 'fund-message success';
+    fundMessage.textContent = `Balance: ${formatToken(result.data.balance, result.data.token)} (about ${formatUsd(result.data.usdValue)}). Transfers are limited to SendAm wallets on the same network.`;
+    await refresh({ preferredAddress: activeAddress });
+  } catch (error) {
+    fundMessage.textContent = error.message;
+    fundButton.disabled = false;
   }
 });
 

@@ -1,10 +1,10 @@
-# SendAm wallet pitch demo
+# SendAm wallet preview
 
 This folder is a self-contained demo. It does not import the main SendAm app, use its database, or modify its runtime. It runs as a small Node server with a static browser UI.
 
-## Pitch mode
+## Simulation
 
-This folder is a standalone simulation. It does not call Roqqu or any blockchain. It lets a presenter create up to 20 wallets, shows a clearly fake `DEMO-*` address, and adds a simulated $50 credit in the selected coin using illustrative prices. Demo funds can be transferred only between wallets registered in this demo, on the same network and token. External addresses are rejected by the server. No real funds move; never deposit to a demo address.
+This folder is a standalone simulation. It does not call Roqqu or any blockchain. It supports up to 20 simulated wallets. After wallet creation, **Fund account** can be used once to set the balance to a $100 USD equivalent in the selected asset, using illustrative prices. Simulated balances can be transferred only between wallets registered in this preview, on the same network and token. External addresses are rejected by the server. These addresses cannot receive real crypto.
 
 Wallet records are saved in `data/wallets.json`, inside this folder, and are excluded from Git. To reset the demo and its 20-wallet limit, stop the server and remove that file.
 
@@ -30,9 +30,9 @@ npm start
 
 Open `http://127.0.0.1:4178`.
 
-## Connect the WhatsApp pitch flow
+## Connect WhatsApp
 
-Deploy this folder as a separate Render web service (root directory `demo/roqqu-pitch`, start command `npm start`) and set `DEMO_HOST=0.0.0.0` on that service. Then set `SENDAM_DEMO_WALLET_API_URL` on the SendAm API service to the demo service's HTTPS base URL, such as `https://sendam-pitch-demo.onrender.com`, and redeploy the API. The WhatsApp asset picker and details submission will then create a simulated address in this demo service and reply with it plus the fake $50 credit. Remove that API variable to return WhatsApp onboarding to the configured live wallet providers.
+Deploy this folder as a separate Render web service (root directory `demo/roqqu-pitch`, start command `npm start`) and set `DEMO_HOST=0.0.0.0` on that service. Then set `SENDAM_DEMO_WALLET_API_URL` on the SendAm API service to the demo service's HTTPS base URL and redeploy the API. WhatsApp wallet creation, the **Fund account** button, and balance checks will use the simulator. Funding is one-time and targets a $100 USD equivalent balance. Remove that API variable to return WhatsApp onboarding to the configured live wallet providers.
 
 ## Demo API routes
 
@@ -41,7 +41,8 @@ All endpoints below are implemented locally in this folder and return `demo: tru
 | Method | Route | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/ras/networks` | List simulated supported networks |
-| `POST` | `/api/ras/wallets/generate-wallet` | Create a fake wallet and credit its demo ledger with $50 equivalent |
+| `POST` | `/api/ras/wallets/generate-wallet` | Create a simulated wallet with a zero balance |
+| `POST` | `/api/ras/wallets/fund` | Set a wallet's balance to a $100 USD equivalent once |
 | `GET` | `/api/ras/wallets` | List demo wallets (maximum 20) |
 | `POST` | `/api/ras/balances` | Read a demo wallet's ledger balance; JSON body: `{ "address": "DEMO-…" }` |
 | `POST` | `/api/ras/wallets/send` | Transfer between two registered demo wallets only |
@@ -55,7 +56,7 @@ Wallet creation accepts `{ "network": "erc20", "customer": { "email": "ada@examp
 
 - Customer name, email, and supported network selection
 - Wallet address shown in the customer chat preview and wallet list
-- Simulated $50 starting credit converted to the selected coin for display
+- One-time $100 USD-equivalent funding converted to the selected coin
 - Copy address action, balance view, and local transaction history
 - Internal SendAm-demo transfers, checked and applied atomically on the server
 - Hard server-side limit of 20 wallets
