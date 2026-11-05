@@ -147,9 +147,13 @@ const sendWalletAssetPicker = async (phoneNumber) => {
 
 const sendWalletCreatedMessage = async ({ phoneNumber, user, selection, wallet }) => {
   if (wallet.provider === 'demo') {
+    const localFallback = String(wallet.address || wallet.publicKey || '').startsWith('DEMO-LOCAL-');
+    const demoCreditMessage = localFallback
+      ? 'A $50 simulated pitch credit is shown for demonstration. This fallback address is not registered in the simulator transfer ledger yet.'
+      : 'A $50 simulated credit has been added. Demo transfers are limited to SendAm demo wallets.';
     await sendTextMessage(
       phoneNumber,
-      `🎉 Your ${selection.label} SendAm demo wallet is ready:\n${wallet.address || wallet.publicKey}\n\nA $50 simulated credit has been added. This is a pitch demo: the address is fake, cannot receive real crypto, and no real money moves. Demo transfers are limited to SendAm demo wallets.`
+      `🎉 Your ${selection.label} SendAm demo wallet is ready:\n${wallet.address || wallet.publicKey}\n\n${demoCreditMessage} This is a pitch demo: the address is fake, cannot receive real crypto, and no real money moves.`
     );
     return;
   }

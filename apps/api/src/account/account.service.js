@@ -36,6 +36,11 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
     const raced = await tx.wallet.findUnique({ where: { userId: owner.id } });
     if (raced) return raced;
 
+    if (provider === 'demo') {
+      const demoWalletCount = await tx.wallet.count({ where: { provider: 'demo' } });
+      if (demoWalletCount >= 20) throw new Error('The SendAm pitch demo is limited to 20 wallets.');
+    }
+
     let address;
     let providerWalletId;
     let savedProvider = provider;
@@ -51,7 +56,7 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
       network = `roqqu:${generated.network}:${generated.asset.toLowerCase()}`;
       supportedChains = [savedChain];
     } else if (provider === 'demo') {
-      const generated = await demoWallet.generateWallet({ network: demoNetwork, customer: demoCustomer });
+      const generated = await demoWallet.generateWallet({ network: demoNetwork, customer: demoCustomer, userId: owner.id });
       address = generated.address;
       providerWalletId = generated.address;
       savedChain = generated.chain;
