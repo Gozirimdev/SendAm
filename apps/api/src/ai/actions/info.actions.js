@@ -1,97 +1,47 @@
-const config = require('../../config/env');
-
 const getSupportedAssets = {
   name: 'get_supported_assets',
-  description: 'Get list of supported cryptocurrencies and networks. Use this when the user asks "what can I send" or "what cryptocurrencies do you support".',
+  description: 'Get the current supported wallet assets and networks from the configured provider.',
   parameters: {},
   required: [],
-
-  validate(args) {
-    return { valid: true };
-  },
-
-  async execute(args, context) {
-    return {
-      success: true,
-      assets: [
-        {
-          symbol: 'USDC',
-          name: 'USD Coin (bridged)',
-          network: 'Lisk Sepolia',
-          contractAddress: config.lisk.usdcContractAddress,
-          decimals: 6,
-          testnet: true,
-        },
-      ],
-      note: 'Currently running on Lisk Sepolia testnet',
-    };
+  validate() { return { valid: true }; },
+  async execute() {
+    try {
+      const config = require('../../config/env');
+      const provider = config.demoWallet.baseUrl
+        ? require('../../demo/demo-wallet.client')
+        : require('../../roqqu/roqqu.client');
+      const networks = await provider.getAvailableWalletNetworks();
+      return { success: true, assets: networks.map(({ asset, label, network }) => ({ symbol: asset, name: label, network })) };
+    } catch (error) {
+      return { success: false, error: 'Current wallet options are temporarily unavailable. Ask the user to open wallet options in WhatsApp.' };
+    }
   },
 };
-
 const getFundingInstructions = {
   name: 'get_funding_instructions',
-  description: 'Get instructions on how to fund the wallet. Use this when the user asks "how do I add money" or "how do I fund my wallet".',
+  description: 'Explain the current in-app funding and receiving options.',
   parameters: {},
   required: [],
-
-  validate(args) {
-    return { valid: true };
-  },
-
+  validate() { return { valid: true }; },
   async execute(args, context) {
     const { user } = context;
-
-    if (!user) {
-      return {
-        success: false,
-        error: 'User not authenticated',
-      };
-    }
-
-    const walletService = require('../../account/account.service');
+    if (!user) return { success: false, error: 'User not authenticated' };
     let walletAddress = null;
-
     try {
+      const walletService = require('../../account/account.service');
       const wallet = await walletService.createOrGetWallet({ user });
       walletAddress = wallet.address;
-    } catch (error) {
-      // Continue without wallet address
-    }
-
+    } catch (error) { /* Wallet may not exist yet. */ }
     return {
       success: true,
       instructions: [
-        {
-          method: 'Testnet Faucet (Easiest)',
-          steps: [
-            'Simply message "fund me" to receive test USDC',
-            'You can request funds once every 24 hours',
-            'You\'ll receive 10 USDC.e for testing',
-          ],
-        },
-        {
-          method: 'Receive from Another User',
-          steps: [
-            'Share your wallet address with the sender',
-            'They can send USDC.e to you on Lisk Sepolia',
-            walletAddress ? `Your address: ${walletAddress}` : 'Get your address by asking "what is my wallet address"',
-          ],
-        },
-        {
-          method: 'Bridge from Sepolia',
-          steps: [
-            'Visit https://sepolia-bridge.lisk.com',
-            'Connect your external wallet with test ETH and USDC',
-            'Bridge USDC from Sepolia to Lisk Sepolia',
-            walletAddress ? `Send to: ${walletAddress}` : 'Send to your SendAm wallet address',
-          ],
-        },
+        { method: 'Fund account', steps: ['Use the Fund account button in the WhatsApp wallet menu when available for your account.'] },
+        { method: 'Receive', steps: ['Share your SendAm phone number or wallet address.', walletAddress ? `Your address: ${walletAddress}` : 'Create a wallet to receive its address.'] },
       ],
-      testnetNote: '⚠️ This is testnet only - do not send real money',
+      note: 'Only use the asset and network shown in the wallet options.',
     };
   },
 };
-
 const getAccountInfo = {
   name: 'get_account_info',
   description: 'Get information about the user\'s SendAm account including KYC tier and limits. Use when user asks about their account status or sending limits.',

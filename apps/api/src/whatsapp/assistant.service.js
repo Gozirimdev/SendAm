@@ -103,12 +103,20 @@ const processMessage = async (phoneNumber, whatsappName, incomingText, interacti
   }
 
   const normalizedInput = text.toLowerCase();
-  if (['menu', 'help', 'wallet menu'].includes(normalizedInput)) {
+  const asksForButtons = /\b(buttons?|options?|wallet menu|show (me )?(the )?menu|what can i do)\b/.test(normalizedInput);
+  if (asksForButtons) {
     if (!await hasCompletedKyc(user)) {
       await promptForKycOrWallet({ phoneNumber, user });
       return;
     }
     await menuService.sendMainMenu(phoneNumber);
+    return;
+  }
+
+  // A standalone asset name commonly means the user wants to choose a wallet.
+  // Open the current interactive picker instead of returning stale AI copy.
+  if (/^(btc|bitcoin|eth|ethereum|usdc|usdt|sol|solana|xrp|ripple|ltc|litecoin|doge|dogecoin)$/i.test(normalizedInput)) {
+    await sendWalletAssetPicker(phoneNumber);
     return;
   }
 
