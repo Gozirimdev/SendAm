@@ -30,6 +30,10 @@ npm start
 
 Open `http://127.0.0.1:4178`.
 
+## Connect the WhatsApp pitch flow
+
+Deploy this folder as a separate Render web service (root directory `demo/roqqu-pitch`, start command `npm start`) and set `DEMO_HOST=0.0.0.0` on that service. Then set `SENDAM_DEMO_WALLET_API_URL` on the SendAm API service to the demo service's HTTPS base URL, such as `https://sendam-pitch-demo.onrender.com`, and redeploy the API. The WhatsApp asset picker and details submission will then create a simulated address in this demo service and reply with it plus the fake $50 credit. Remove that API variable to return WhatsApp onboarding to the configured live wallet providers.
+
 ## Demo API routes
 
 All endpoints below are implemented locally in this folder and return `demo: true`. Their `/api/ras/` prefix and request shapes help demonstrate the intended integration; they are not Roqqu endpoints.

@@ -42,6 +42,8 @@ Wallet provisioning is lazy and idempotent on the user id, so it is safe to call
 
 First-time users receive a deterministic welcome reply and a **Create wallet** button without calling an AI provider. The button opens available custody and RAS network options. RAS networks are filtered to those marked active and wallet-generation-enabled by Roqqu. The user supplies first name, last name, and email before a RAS address is created. `ROQQU_MODE` defaults to `test`; use the matching Test API key in `ROQQU_API_KEY`. Set `ROQQU_MODE=live` only with a Live key after testing. RAS documents USDC on Base (not USDC on Ethereum). After address creation, the user receives a secure PIN/terms setup link. Deposits and transfers stay disabled in SendAm until its receive, balance, and settlement paths are implemented.
 
+For a competition pitch without working Roqqu credentials, deploy `demo/roqqu-pitch` as a separate web service and set `SENDAM_DEMO_WALLET_API_URL` on this API to that service's HTTPS base URL. WhatsApp then uses the isolated simulator for its normal asset-picker and customer-details flow, saves the returned fake address as a `demo` wallet, and replies with the address and simulated $50 credit. The simulator is not connected to Roqqu or a blockchain; its fake balances can only move between demo wallets in its own interface. Leave `SENDAM_DEMO_WALLET_API_URL` empty to use the normal custody/Roqqu configuration. See the demo folder README for the separate Render service settings.
+
 ## Queues
 
 WhatsApp webhooks return `200` immediately, then enqueue work through BullMQ when Redis is configured. In local development without Redis, jobs run through an inline fallback.

@@ -110,6 +110,11 @@ module.exports = {
     // Test mode is the safe default. Set ROQQU_MODE=live only with the live key.
     mode: String(process.env.ROQQU_MODE || 'test').toLowerCase() === 'live' ? 'live' : 'test',
   },
+  demoWallet: {
+    // When configured, WhatsApp wallet onboarding uses the isolated fake-wallet
+    // service instead of calling Roqqu. Leave unset for the normal provider path.
+    baseUrl: String(process.env.SENDAM_DEMO_WALLET_API_URL || '').replace(/\/$/, ''),
+  },
   lisk: {
     chainId: process.env.LISK_CHAIN_ID || 'lisk',
     rpcUrl: process.env.LISK_RPC_URL,

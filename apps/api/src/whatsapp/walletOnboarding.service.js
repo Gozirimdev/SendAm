@@ -8,6 +8,7 @@ const config = require('../config/env');
 const { isValidName } = require('../utils/validators');
 const custody = require('../custody/custody.client');
 const roqqu = require('../roqqu/roqqu.client');
+const demoWallet = require('../demo/demo-wallet.client');
 
 const PENDING_FLOW_TTL_MS = 15 * 60 * 1000;
 const COLLECT_NAME_FLOW = 'collect_name';
@@ -71,8 +72,11 @@ const sendRegistrationLink = async ({ phoneNumber, user }) => {
 
 const sendFirstWelcome = async ({ phoneNumber, user }) => {
   const name = user.preferredName || user.whatsappName;
+  const bodyText = config.demoWallet.baseUrl
+    ? `Hi${name ? ` ${name}` : ''}! 👋 Welcome to SendAm's pitch demo. Tap below to create a simulated wallet and try the flow. No real funds move.`
+    : `Hi${name ? ` ${name}` : ''}! 👋 Welcome to SendAm. Send and receive money right here on WhatsApp. Tap below to create your wallet and get started.`;
   await sendReplyButtons(phoneNumber, {
-    bodyText: `Hi${name ? ` ${name}` : ''}! 👋 Welcome to SendAm. Send and receive money right here on WhatsApp. Tap below to create your wallet and get started.`,
+    bodyText,
     buttons: [{ id: WALLET_CREATE_BUTTON, title: 'Create wallet' }],
   });
   // Mark the welcome only after WhatsApp accepted the send. Keep any active
@@ -91,7 +95,23 @@ const sendWalletAssetPicker = async (phoneNumber) => {
   if (custody.configured()) {
     rows.push({ id: 'sendam_asset_usdc_ethereum', title: 'USDC · Ethereum', description: 'SendAm wallet address on Ethereum' });
   }
-  if (config.roqqu.apiKey) {
+  if (config.demoWallet.baseUrl) {
+    try {
+      const networks = await demoWallet.getAvailableWalletNetworks();
+      for (const network of networks) {
+        rows.push({
+          id: `sendam_ras_${network.network}`,
+          title: network.label,
+          description: 'Simulated SendAm pitch wallet',
+        });
+      }
+    } catch (error) {
+      logger.warn(`Could not load demo wallet networks: ${error.message}`);
+      for (const network of roqqu.getSupportedWalletNetworks()) {
+        rows.push({ id: `sendam_ras_${network.network}`, title: network.label, description: 'Simulated pitch wallet' });
+      }
+    }
+  } else if (config.roqqu.apiKey) {
     try {
       const networks = await roqqu.getAvailableWalletNetworks();
       for (const network of networks) {
@@ -126,6 +146,13 @@ const sendWalletAssetPicker = async (phoneNumber) => {
 };
 
 const sendWalletCreatedMessage = async ({ phoneNumber, user, selection, wallet }) => {
+  if (wallet.provider === 'demo') {
+    await sendTextMessage(
+      phoneNumber,
+      `🎉 Your ${selection.label} SendAm demo wallet is ready:\n${wallet.address || wallet.publicKey}\n\nA $50 simulated credit has been added. This is a pitch demo: the address is fake, cannot receive real crypto, and no real money moves. Demo transfers are limited to SendAm demo wallets.`
+    );
+    return;
+  }
   const pinSetupUrl = await createRegistrationLink({ user });
   await sendTextMessage(
     phoneNumber,
@@ -136,19 +163,22 @@ const sendWalletCreatedMessage = async ({ phoneNumber, user, selection, wallet }
 const createRoqquWallet = async ({ phoneNumber, user, network, customer }) => {
   let selection;
   let wallet;
+  const provider = config.demoWallet.baseUrl ? 'demo' : 'roqqu';
   try {
     selection = roqqu.getSupportedWalletNetworks().find((item) => item.network === network);
-    if (!selection) throw new Error('That Roqqu network is not currently enabled for wallet generation.');
+    if (!selection) throw new Error(`That ${provider} network is not currently enabled for wallet generation.`);
     wallet = await walletService.createOrGetWallet({
       user,
-      provider: 'roqqu',
+      provider,
       roqquNetwork: selection.network,
       roqquCustomer: customer,
+      demoNetwork: selection.network,
+      demoCustomer: customer,
       asset: selection.asset,
     });
   } catch (error) {
-    logger.warn(`Roqqu wallet creation failed for ${phoneNumber}: ${error.message}`);
-    await sendTextMessage(phoneNumber, 'I could not create that Roqqu wallet right now. Please try again shortly. Your wallet has not been created.');
+    logger.warn(`${provider} wallet creation failed for ${phoneNumber}: ${error.message}`);
+    await sendTextMessage(phoneNumber, `I could not create that ${provider === 'demo' ? 'demo' : 'Roqqu'} wallet right now. Please try again shortly. Your wallet has not been created.`);
     return;
   }
   await sendWalletCreatedMessage({ phoneNumber, user, selection, wallet });

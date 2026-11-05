@@ -87,8 +87,9 @@ const createWallet = async (req, res) => {
     const balance = Number((50 / asset.usdPrice).toPrecision(8));
     const wallet = {
       id: crypto.randomUUID(),
-      name: `${firstName} ${lastName}`,
-      email,
+      // WhatsApp users' submitted details are required by the flow, but only
+      // an anonymous label is retained in this pitch service.
+      name: body.source === 'whatsapp' ? 'WhatsApp demo customer' : `${firstName} ${lastName}`,
       network,
       networkTitle: asset.title,
       token: asset.symbol,

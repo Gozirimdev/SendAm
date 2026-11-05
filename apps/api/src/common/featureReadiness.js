@@ -50,6 +50,10 @@ const readiness = () => ({
     ? { ready: true }
     : { ready: false, reason: 'ROQQU_API_KEY is not set.' },
 
+  demoWallet: config.demoWallet.baseUrl
+    ? { ready: true, mode: 'simulated', service: config.demoWallet.baseUrl }
+    : { ready: false, reason: 'SENDAM_DEMO_WALLET_API_URL is not set — the WhatsApp pitch wallet simulator is disabled.' },
+
   securePinEntry: flowCrypto.configured()
     ? { ready: true }
     : {

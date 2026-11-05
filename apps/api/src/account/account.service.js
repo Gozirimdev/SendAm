@@ -1,6 +1,7 @@
 const custody = require('../custody/custody.client');
 const lisk = require('../chain/lisk.reader');
 const roqqu = require('../roqqu/roqqu.client');
+const demoWallet = require('../demo/demo-wallet.client');
 const { writeAuditLog } = require('../common/audit.service');
 const prisma = require('../common/prisma');
 const { withIdAlias, withIdAliases } = require('../common/records');
@@ -12,7 +13,7 @@ const { withIdAlias, withIdAliases } = require('../common/records');
 // here is the mapping from a SendAm user to an address, the read paths (which
 // only ever touch public chain data), and the audit trail.
 
-const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody', roqquNetwork, roqquCustomer, asset }) => {
+const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody', roqquNetwork, roqquCustomer, demoNetwork, demoCustomer, asset }) => {
   let owner = user;
   if (!owner) {
     owner = await prisma.user.findUnique({ where: { phoneNumber } });
@@ -49,6 +50,13 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
       savedChain = generated.chain;
       network = `roqqu:${generated.network}:${generated.asset.toLowerCase()}`;
       supportedChains = [savedChain];
+    } else if (provider === 'demo') {
+      const generated = await demoWallet.generateWallet({ network: demoNetwork, customer: demoCustomer });
+      address = generated.address;
+      providerWalletId = generated.address;
+      savedChain = generated.chain;
+      network = `demo:${generated.network}:${generated.asset.toLowerCase()}`;
+      supportedChains = [savedChain];
     } else {
       const custodied = await custody.createWallet({ ref: owner.id, chain });
       if (String(custodied.chain || '').toLowerCase() !== String(chain).toLowerCase()) {
@@ -77,7 +85,7 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
     return created;
   }, { maxWait: 10000, timeout: 25000 });
 
-  if (wallet.provider === 'roqqu' || wallet.provider === 'custody') {
+  if (wallet.provider === 'roqqu' || wallet.provider === 'custody' || wallet.provider === 'demo') {
     await writeAuditLog({
       actorType: 'system',
       actorId: String(owner.id),
