@@ -2,6 +2,15 @@ const axios = require('axios');
 const config = require('../config/env');
 const roqqu = require('../roqqu/roqqu.client');
 
+// Keep this validation catalogue local: transfer/swap support is part of the
+// pitch simulator contract and shouldn't depend on a network request merely
+// to tell a user that, for example, Bitcoin accepts BTC rather than USDC.
+const NETWORK_ASSETS = {
+  bitcoin: ['BTC'], erc20: ['ETH', 'USDC'], bep20: ['USDT', 'BNB'],
+  trc20: ['USDT', 'TRX'], litecoin: ['LTC', 'BTC'], dogecoin: ['DOGE', 'LTC'],
+  ripple: ['XRP', 'USDC'], solana: ['SOL', 'USDC'], base: ['USDC', 'ETH'],
+};
+
 const baseUrl = () => {
   if (!config.demoWallet.baseUrl) throw new Error('The SendAm demo wallet service is not configured.');
   return config.demoWallet.baseUrl;
@@ -119,11 +128,7 @@ const swapWallet = async ({ address, fromAsset, toAsset, amount, idempotencyKey,
   return result.data;
 };
 
-const getNetworkSwapAssets = async ({ network }) => {
-  const result = await request('/networks');
-  const found = result.data.find((item) => String(item.network).toLowerCase() === String(network).toLowerCase());
-  return Array.isArray(found?.assets) ? found.assets : [];
-};
+const getNetworkSwapAssets = async ({ network }) => NETWORK_ASSETS[String(network || '').toLowerCase()] || [];
 
 const getTransactionHistory = async ({ address }) => request('/transactions', {
   method: 'GET',
