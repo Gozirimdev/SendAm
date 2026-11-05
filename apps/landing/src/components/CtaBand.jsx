@@ -10,10 +10,10 @@ export default function CtaBand() {
           className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-primary/20 blur-3xl"
         />
         <h2 className="relative text-3xl font-bold tracking-tight text-white sm:text-4xl">
-          Start your SendAm setup on WhatsApp
+          Ready to get started?
         </h2>
         <p className="relative mx-auto mt-4 max-w-xl text-slate-300">
-          Follow the wallet setup prompts and ask SendAm for help in the chat. Wallet options and available actions depend on the providers and networks currently enabled.
+          Open WhatsApp, tap Create wallet, and follow the prompts. You can ask SendAm for help whenever you need it.
         </p>
         <a
           href={whatsappUrl('create wallet')}
@@ -22,7 +22,7 @@ export default function CtaBand() {
           className="relative mt-8 inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-8 py-4 font-semibold text-white shadow-lg shadow-primary/30 transition-all hover:-translate-y-0.5 hover:bg-whatsapp focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           <MessageCircle size={20} aria-hidden="true" />
-          Start on WhatsApp
+          Create your wallet
         </a>
       </div>
     </section>
