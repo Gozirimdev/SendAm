@@ -4,11 +4,11 @@ This folder is a self-contained demo. It does not import the main SendAm app or 
 
 ## Simulation
 
-This folder is a standalone simulation. It does not call Roqqu or any blockchain. It supports up to 100 simulated wallets. After wallet creation, **Fund account** can be used once to set the balance to a $100 USD equivalent in the selected asset, using illustrative prices. Simulated balances can be transferred only between wallets registered in this preview, on the same network. Swaps are limited to the two configured demo assets for that network and use illustrative prices with a 0.5% demo fee. External addresses are rejected by the server. These addresses cannot receive real crypto.
+This folder is a standalone simulation. It does not call Roqqu or any blockchain. It supports up to 500 simulated wallets by default (configurable via `DEMO_WALLET_LIMIT` environment variable). After wallet creation, **Fund account** can be used once to set the balance to a $100 USD equivalent in the selected asset, using illustrative prices. Simulated balances can be transferred only between wallets registered in this preview, on the same network. Swaps are limited to the two configured demo assets for that network and use illustrative prices with a 0.5% demo fee. External addresses are rejected by the server. These addresses cannot receive real crypto.
 
 When `DATABASE_URL` is set, wallets, balances, one-time funding, and transaction history are stored in PostgreSQL. The service creates its own `sendam_demo_ledger` table automatically; the database role needs CREATE TABLE permission. Mutations use transactions and a row lock across server instances. Database failures never fall back to file storage. Existing JSON files are not automatically imported, so back up and migrate any existing file ledger before switching.
 
-Without `DATABASE_URL`, wallet records are saved in `data/wallets.json` locally, and are excluded from Git. Set `DEMO_DATA_DIR` to a persistent directory in hosted deployments; without persistent storage, redeploys or restarts can lose wallet records and one-time funding history. To reset the demo and its 100-wallet limit, stop the server and remove `wallets.json` from the configured data directory.
+Without `DATABASE_URL`, wallet records are saved in `data/wallets.json` locally, and are excluded from Git. Set `DEMO_DATA_DIR` to a persistent directory in hosted deployments; without persistent storage, redeploys or restarts can lose wallet records and one-time funding history. To reset the demo and its wallet limit, stop the server and remove `wallets.json` from the configured data directory, or clear the `sendam_demo_ledger` table if using PostgreSQL.
 
 ## Run locally
 

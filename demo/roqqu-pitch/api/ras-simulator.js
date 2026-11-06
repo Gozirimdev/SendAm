@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
 const store = require('./store');
 
-const WALLET_LIMIT = 100;
+const WALLET_LIMIT = Number(process.env.DEMO_WALLET_LIMIT) || 500; // Configurable via env, default 500
 const FUNDING_AMOUNT_USD = 100;
 const NETWORKS = {
   bitcoin: { title: 'Bitcoin', symbol: 'BTC', usdPrice: 100_000 },
