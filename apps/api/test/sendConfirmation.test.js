@@ -10,10 +10,11 @@ const stubModule = (path, stub) => {
   require.cache[resolved] = { id: resolved, filename: resolved, loaded: true, exports: stub };
 };
 
-const loadSendService = ({ prismaStub, executePaymentStub }) => {
+const loadSendService = ({ prismaStub, executePaymentStub, sendTransferEmailStub = async () => {} }) => {
   delete require.cache[require.resolve('../src/config/env')];
   stubModule('../src/common/prisma', prismaStub);
   stubModule('../src/payment/payment.orchestrator', { executePayment: executePaymentStub });
+  stubModule('../src/services/email.service', { sendTransferEmail: sendTransferEmailStub });
   delete require.cache[require.resolve('../src/whatsapp/send.service')];
   return require('../src/whatsapp/send.service');
 };
@@ -45,6 +46,33 @@ const prismaFor = (user, sink = {}) => ({
       return { ...user, ...args.data };
     },
   },
+});
+
+test('completed transfers email both parties; pending and failed transfers do not', async () => {
+  for (const status of ['success', 'pending', 'failed']) {
+    const user = buildUser({ email: 'sender@example.com' });
+    user.pendingSend.recipientUserId = 'recipient';
+    const prisma = prismaFor(user);
+    prisma.user.findUnique = async ({ where }) => where.id === 'recipient'
+      ? { id: 'recipient', email: 'recipient@example.com' } : user;
+    const emails = [];
+    const service = loadSendService({ prismaStub: prisma,
+      executePaymentStub: async () => ({ transaction: { id: 'tx1', status }, receipt: { transactionId: 'tx1' } }),
+      sendTransferEmailStub: async args => { emails.push(args); },
+    });
+    await service.confirmPendingSend({ user, pin: '1234' });
+    assert.equal(emails.length, status === 'success' ? 2 : 0);
+    if (status === 'success') assert.deepEqual(emails.map(e => e.email).sort(), ['recipient@example.com', 'sender@example.com']);
+  }
+});
+
+test('email failure cannot report a completed transfer as failed', async () => {
+  const user = buildUser();
+  const service = loadSendService({ prismaStub: prismaFor(user),
+    executePaymentStub: async () => ({ transaction: { id: 'tx1', status: 'success' }, receipt: { transactionId: 'tx1' } }),
+    sendTransferEmailStub: async () => { throw new Error('email unavailable'); },
+  });
+  assert.equal((await service.confirmPendingSend({ user, pin: '1234' })).status, 'sent');
 });
 
 test('an unavailable demo service does not claim nothing moved or invite a retry', async () => {

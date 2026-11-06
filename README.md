@@ -1,255 +1,98 @@
-# SendAm
+﻿# SendAm
 
-WhatsApp-first payments with managed wallets, voice-to-cash, escrow, nearby cash-out, and automatic payment-rail routing.
+SendAm is a WhatsApp wallet assistant. Users create a wallet, complete verification, set a payment PIN, and send funds to another SendAm user from chat.
 
-SendAm maps a WhatsApp phone number to a managed wallet and lets users send, receive, escrow, check balances, request receipts, and find cash-out options from chat. The user experience hides blockchain complexity: the backend decides whether a payment should settle on Lisk or route through a fiat on/off-ramp provider.
+## Current demo
 
-> Current status: architecture refactor in progress. The project now has production-oriented module boundaries, queue scaffolding, managed-wallet abstractions, compliance models, and expanded admin surfaces. Live money movement still requires provider credentials, Lisk escrow contracts, KYC/ramp onboarding, monitoring, and compliance review.
+The current preview uses simulated funds. Demo addresses cannot receive real cryptocurrency. Transfers work between registered demo wallets on the same network, with supported assets checked before confirmation.
 
-## Product Direction
+- Wallet creation with network selection and customer details.
+- Verification and secure web-based payment PIN confirmation.
+- One-time simulated funding, balances, internal transfers, swaps, and history.
+- WhatsApp transfer confirmations and recipient notifications.
+- Optional email notifications for wallet creation and completed transfers.
+- Admin dashboard for operational records and account review.
 
-- WhatsApp conversational payment assistant.
-- Voice note payment intents with transcription.
-- Phone number as managed wallet identity.
-- Lisk as the primary settlement layer.
-- Yellow Card and Paychant for fiat on/off ramp flows.
-- KYC, PIN verification, audit logs, limits, and risk scoring.
-- BullMQ background processing for webhook, voice, receipt, and settlement jobs.
+Live wallet providers and older settlement integrations remain in the source tree. Their presence does not mean live transfers, cash-out, or escrow are enabled in this demo.
 
-## Monorepo Structure
+## Repository
 
-```text
-SendAm/
-  apps/
-    api/       Express backend and worker-ready modules
-    landing/   Vite + React public site
-    admin/     Vite + React admin dashboard
-  packages/
-    shared/    Shared frontend utilities and UI
-```
+| Directory | Purpose |
+| --- | --- |
+| `apps/api` | Express API, WhatsApp flows, wallet services, Prisma schema |
+| `apps/landing` | Public website, onboarding, and payment confirmation |
+| `apps/admin` | Admin dashboard |
+| `demo/roqqu-pitch` | Standalone simulated wallet service |
+| `packages/shared` | Shared frontend utilities |
 
-The backend is organized toward:
+## Local development
 
-```text
-src/
-  auth/
-  whatsapp/
-  wallet/
-  payment/
-  escrow/
-  compliance/
-  voice/
-  notifications/
-  admin/
-  pricing/
-  blockchain/
-  queues/
-  jobs/
-  common/
-```
+Use the Node version in `.nvmrc`. Configure `apps/api/.env` from its `.env.example`, including `DATABASE_URL` and the required application secrets.
 
-## Backend Modules
-
-- `account`: Maps a user to an address and moves funds. `custody`: HMAC client for the private service that holds every signing key. `chain`: read-only Lisk access. No signing key exists in this repository.
-- `payment`: Payment Orchestrator for quotes, fees, rail selection, transaction execution, and receipts.
-- `blockchain`: Rail selection. Lisk settles every on-chain route; ramp partners handle fiat.
-- `whatsapp`: Conversational assistant for send money, receive money, balance, escrow, cash-out, contacts, history, and receipts.
-- `voice`: WhatsApp audio download and Deepgram transcription pipeline.
-- `escrow`: Lisk escrow lifecycle scaffolding for create, release, refund, dispute, and arbiter approval.
-- `compliance`: KYC tiers, transaction limits, PIN verification, and risk scoring.
-- `pricing`: FX/quote service hooks for ExchangeRate API, CoinGecko, and ramp quotes.
-- `queues/jobs`: BullMQ processors for asynchronous webhook and voice processing.
-- `admin`: Monitoring endpoints for transactions, KYC, escrows, audit logs, and system health.
-
-## API Summary
-
-```text
-POST /api/wallet/create
-GET  /api/wallet/:phone/balance
-GET  /api/wallet/:phone/transactions
-POST /api/wallet/send
-
-POST /api/escrow
-GET  /api/escrow
-POST /api/escrow/:id/dispute
-POST /api/escrow/:id/release
-POST /api/escrow/:id/refund
-
-POST /api/pricing/quote
-
-GET  /api/compliance/kyc/:phone
-POST /api/compliance/kyc/start
-POST /api/compliance/kyc/:id/review
-POST /api/compliance/pin
-
-GET  /api/admin/stats
-GET  /api/admin/users
-GET  /api/admin/wallets
-GET  /api/admin/transactions
-GET  /api/admin/escrows
-GET  /api/admin/kyc
-GET  /api/admin/audit-logs
-GET  /api/admin/system-health
-
-GET  /webhook
-POST /webhook
-```
-
-## Infrastructure Target
-
-- Frontend: Vercel
-- Backend API: Railway
-- Workers: Railway or another long-running worker host, not Vercel
-- Database: Neon PostgreSQL with Prisma
-- Redis: Upstash
-- Storage: Cloudflare R2
-
-## Environment Variables
-
-Use `apps/api/.env.example` as the source of truth. The local `apps/api/.env` has blank keys for custody, Lisk, Redis, R2, pricing, KYC, ramps, and voice providers so secrets can be filled in later.
-
-> The REST wallet API (`/api/wallet/*`) is unauthenticated and is disabled in production unless `ENABLE_WALLET_REST_API=true`. Outside production it defaults to enabled for local testing. WhatsApp is the real, signature-verified surface.
-
-## Local Development
-
-For the admin app (`apps/admin/.env`), configure:
-
-```env
-VITE_API_BASE_URL=http://localhost:3002/api
-```
-
-For the landing app (`apps/landing/.env`), configure:
-
-```env
-VITE_ADMIN_URL=http://localhost:3001
-```
-
-For production, set `VITE_ADMIN_URL` to the admin dashboard subdomain, for
-example `https://admin.your-domain.com`.
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 18 or newer
-- npm
-- A PostgreSQL connection string (e.g. Neon) for `DATABASE_URL`
-- WhatsApp Business Cloud API credentials for webhook testing
-
-### Install Dependencies
-
-From the repository root:
-
-```bash
+```sh
 npm install
-```
-
-Run API:
-
-```bash
 npm run prisma:generate --workspace=apps/api
 npm run prisma:deploy --workspace=apps/api
 npm run dev:api
-```
-
-Run frontend apps:
-
-```bash
 npm run dev:landing
 npm run dev:admin
 ```
 
-Run builds:
+Run the frontend dev commands in separate terminals. Configure `VITE_API_BASE_URL` for each frontend: the landing app uses the API origin, while the admin app uses the origin followed by `/api`. Configure `VITE_ADMIN_URL` and `VITE_WHATSAPP_NUMBER` for the public site.
 
-```bash
+## Demo service and storage
+
+Deploy `demo/roqqu-pitch` as a separate Node service with build command `npm ci` and start command `npm start`. Set:
+
+- `DEMO_HOST=0.0.0.0`
+- `DATABASE_URL` to the PostgreSQL connection used for durable demo storage
+
+The simulator keeps its ledger in a separate `sendam_demo_ledger` table. It does not store demo balances in the main wallet records. PostgreSQL preserves balances, funding records, and history across service restarts. Without PostgreSQL, local development uses a JSON file; hosted file storage requires a persistent disk.
+
+On the API service, set `SENDAM_DEMO_WALLET_API_URL` to the simulator's HTTPS origin. See [the demo guide](demo/roqqu-pitch/README.md).
+
+## Email notifications
+
+Set `RESEND_API_KEY` and `EMAIL_FROM` on the API service. Use a verified Resend sender domain for delivery to customers. The Resend test sender is restricted to the account owner's address.
+
+New demo/Roqqu wallet setup saves the submitted email address. Wallet creation triggers a welcome email. Successfully completed SendAm transfers trigger separate sender and recipient emails when their addresses are available. Demo notifications explicitly identify simulated funds.
+
+Emails are best-effort: provider errors do not undo wallet creation or transfers, and there is no background retry or historical backfill. Older accounts without stored email addresses do not receive transfer emails. External blockchain deposits are not monitored by this notification flow.
+
+## Deployment
+
+Pushes to `main` run CI. Connected hosting projects can deploy from that branch; the additional deploy-hook workflow requires its configured GitHub secrets.
+
+- **API:** persistent Node host, such as Render. Apply Prisma migrations before deploying code that depends on them. Configure WhatsApp credentials, `LANDING_BASE_URL`, application secrets, and `CORS_ORIGINS` using `apps/api/.env.example`.
+- **Landing:** Vite build from `apps/landing`, output `dist`.
+- **Admin:** Vite build from `apps/admin`, output `dist`.
+- **Demo:** standalone service described above.
+
+The API is a long-running Express server with asynchronous webhook processing; it is not configured as a Vercel serverless API. Use `/health` for database health checks.
+
+## Public pages
+
+| Route | Purpose |
+| --- | --- |
+| `/` | Public website |
+| `/onboard` | Verification and PIN setup |
+| `/confirm-payment` | Expiring payment confirmation link |
+
+## Validation
+
+```sh
+npm test
 npm run build:landing
 npm run build:admin
 ```
 
-## Production Readiness Gaps
+The demo PostgreSQL integration test is documented in the demo guide. It uses an isolated schema to verify persistence and atomic updates.
 
-- Deploy and verify Lisk escrow smart contracts.
-- Wire Smile ID or Dojah production KYC callbacks.
-- Wire Yellow Card and Paychant quote/execution callbacks.
-- Apply the Prisma migration to the Neon database and run provider-level smoke tests.
-- Split background workers from the API process in deployment.
-- Add automated tests for orchestrator, wallet, webhook, voice, compliance, and escrow flows.
-- Add monitoring, alerting, audit review workflows, and admin RBAC.
-- Build real per-user authentication for the compliance PIN and KYC-start endpoints — they're gated off in production by default (`ENABLE_WALLET_REST_API`, same as the wallet REST API) until then, so they have no working production path yet.
+## Security and scope
 
-### Run The Tests
+Payment PINs are entered through the secure confirmation page, not sent through chat or email. WhatsApp webhooks require signature verification in production. Admin endpoints require authentication. The legacy unauthenticated wallet REST API is disabled in production unless explicitly enabled.
 
-The backend ships with a unit test suite on the built-in Node test runner (no extra dependencies), covering wallet-secret encryption, admin auth, and request validators:
-
-```bash
-npm test                            # from the repo root
-npm run test --workspace=apps/api   # equivalently
-```
-
-## Deployment
-
-The three apps deploy differently because of how they run:
-
-### Frontend (`landing`, `admin`)
-
-Static Vite builds — deploy to any static host (Vercel, Netlify, Cloudflare Pages). Build command `npm run build --workspace=apps/landing` (or `apps/admin`), output in `apps/<app>/dist`. Set the `VITE_*` variables (see [Environment Variables](#environment-variables)) at build time.
-
-### Backend (`api`)
-
-The API is a **long-running Express server** (`app.listen` in `src/server.js`), so deploy it to a **persistent Node host** — Render, Railway, Fly.io, or a VM — not Vercel/Lambda serverless functions as written. The WhatsApp webhook acknowledges Meta immediately and processes the message asynchronously (via BullMQ), so a serverless function that freezes after responding would drop in-flight work.
-
-Backend deployment checklist:
-
-- Provision a PostgreSQL database (e.g. Neon) and set `DATABASE_URL`.
-- Run `npm run prisma:deploy --workspace=apps/api` to apply migrations.
-- Set every required `apps/api` variable — the server **fails fast at startup** without `JWT_SECRET` and `ADMIN_PASSWORD`, and rejects unsigned webhooks in production without `WHATSAPP_APP_SECRET`. Wallets need `CUSTODY_BASE_URL` and `CUSTODY_SIGNING_SECRET` pointing at a sendam-custody deployment.
-- Set `NODE_ENV=production` and a `CORS_ORIGINS` allowlist covering the deployed admin/landing URLs.
-- Point the host's health check at `GET /health` (returns 503 if the database link is down).
-- Configure the WhatsApp Business webhook URL to `https://<api-host>/webhook` with a matching `WHATSAPP_VERIFY_TOKEN`.
-
-## Web App Pages
-
-Landing app (`apps/landing`):
-
-```text
-/                 Landing page
-```
-
-Admin app (`apps/admin`):
-
-```text
-/login            Admin login screen
-/                 Dashboard overview
-/users            User table
-/wallets          Wallet table
-/transactions     Transaction table
-/escrows          Escrow table
-/kyc              KYC review
-/audit-logs       Audit logs
-/system-health    System health
-```
-
-## Security Notes
-
-This project is a work-in-progress platform expansion. Some hardening is already in place:
-
-- Real backend admin authentication (HMAC-signed session tokens); the API refuses to start without `ADMIN_PASSWORD` and `JWT_SECRET`.
-- Admin API routes protected server-side by the `requireAdmin` middleware.
-- WhatsApp webhook POSTs verified against the `X-Hub-Signature-256` header (fail-closed in production).
-- Inbound message idempotency to prevent duplicate transfers from webhook retries.
-- KYC tiers with daily/single-transaction limits and risk scoring, enforced on every payment via the Payment Orchestrator.
-- CORS restricted to a configured origin allowlist in production.
-- PostgreSQL-backed rate limiting (shared across instances): per-IP on the REST API and per-sender on the WhatsApp webhook.
-- The unauthenticated REST wallet API, plus `POST /api/compliance/pin` and `POST /api/compliance/kyc/start` (which have the same phone-number-only identity model), are all disabled in production by default (`ENABLE_WALLET_REST_API`); WhatsApp is the signature-verified product surface.
-
-Still required before a real-money launch:
-
-- Build real per-user authentication for `POST /api/compliance/pin` and `POST /api/compliance/kyc/start` so they can be enabled in production — right now they're only usable with the flag on, which means no user can self-serve a PIN or start KYC in production at all.
-- Add secure, managed secret/key management (KMS/HSM) for provider credentials; support key rotation.
-- Add audit-log coverage for all sensitive admin and compliance actions, plus monitoring/alerting.
-- Expand the automated test suite to cover the payment orchestrator, wallet, webhook, voice, compliance, and escrow flows.
-- Replace the single shared admin password with real admin accounts and roles.
-- Complete legal, compliance, KYC, AML, and custody review where required.
+The demo is not a production financial service. Live-provider onboarding, compliance, operational monitoring, and security review are still required before enabling real-money functionality.
 
 ## License
 

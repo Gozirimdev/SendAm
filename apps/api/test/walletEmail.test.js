@@ -14,7 +14,7 @@ stub('axios', { post: async (...args) => {
   if (fail) throw new Error('unavailable');
   return { data: { id: 'email-1' } };
 } });
-const { sendWalletCreatedEmail } = require('../src/services/email.service');
+const { sendWalletCreatedEmail, sendTransferEmail } = require('../src/services/email.service');
 const wallet = { id: 'wallet-1', provider: 'demo', address: 'DEMO-BTC-1', network: 'demo:bitcoin:btc' };
 const customer = { email: 'user@example.com' };
 
@@ -38,6 +38,18 @@ test('email provider failure does not throw into wallet creation', async () => {
   fail = true;
   assert.equal((await sendWalletCreatedEmail({ wallet, customer })).status, 'failed');
   fail = false;
+});
+
+test('sender and recipient emails have separate keys and simulated amounts', async () => {
+  calls = [];
+  for (const direction of ['sent', 'received']) {
+    await sendTransferEmail({ email: customer.email, transactionId: 'tx1', amount: '0.00001', asset: 'BTC', direction, demo: true });
+  }
+  assert.equal(calls.length, 2);
+  assert.match(calls[0][1].text, /You sent 0.00001 BTC/);
+  assert.match(calls[1][1].text, /You received 0.00001 BTC/);
+  assert.match(calls[1][1].text, /simulated/);
+  assert.notEqual(calls[0][2].headers['Idempotency-Key'], calls[1][2].headers['Idempotency-Key']);
 });
 
 test('creation sends after commit; existing and raced wallets do not send', async () => {

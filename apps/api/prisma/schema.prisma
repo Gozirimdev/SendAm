@@ -9,6 +9,7 @@ datasource db {
 model User {
   id                         String    @id @default(cuid())
   phoneNumber                String    @unique
+  email                      String?
   whatsappName               String?
   preferredName              String?
   walletId                   String?   @unique

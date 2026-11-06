@@ -7,6 +7,20 @@ const { isValidPin } = require('../utils/validators');
 const faucet = require('../faucet/faucet.service');
 const demoWallet = require('../demo/demo-wallet.client');
 const { sendTextMessage } = require('../services/whatsapp.service');
+const { sendTransferEmail } = require('../services/email.service');
+
+const notifyTransferEmails = async ({ sender, recipientUserId, transactionId, amount, asset, demo = false }) => {
+  // Notifications must never turn a completed payment into a reported failure.
+  if (!transactionId) return;
+  await Promise.allSettled([
+    Promise.resolve().then(() => sendTransferEmail({ email: sender.email, transactionId, amount, asset, direction: 'sent', demo })),
+    Promise.resolve().then(async () => {
+      if (!recipientUserId) return;
+      const recipient = await prisma.user.findUnique({ where: { id: recipientUserId } });
+      return sendTransferEmail({ email: recipient?.email, transactionId, amount, asset, direction: 'received', demo });
+    }),
+  ]);
+};
 
 // The single place a confirmed payment is actually carried out.
 //
@@ -202,6 +216,8 @@ const confirmPendingSend = async ({ user, pin }) => {
         recipientUserId: pending.recipientUserId,
       });
       if (!transaction) throw new Error('The demo transfer returned no transaction.');
+      if (transaction.status !== 'completed') throw new Error('The demo transfer was not confirmed complete.');
+      await notifyTransferEmails({ sender: current, recipientUserId: pending.recipientUserId, transactionId: transaction.id, amount: transaction.amount, asset: transaction.token, demo: true });
       await notifyRecipient({ recipientUserId: pending.recipientUserId, sender: current, amount: transaction.amount, asset: transaction.token });
       return {
         status: 'sent',
@@ -219,6 +235,7 @@ const confirmPendingSend = async ({ user, pin }) => {
 
     const status = result.transaction.status;
     if (status === 'success') {
+      await notifyTransferEmails({ sender: current, recipientUserId: pending.recipientUserId, transactionId: result.transaction.id, amount: pending.amount, asset: pending.asset || 'USDC' });
       await notifyRecipient({ recipientUserId: pending.recipientUserId, sender: current, amount: pending.amount, asset: pending.asset || 'USDC' });
     }
     const explorer = result.receipt.receiptUrl ? `\n${result.receipt.receiptUrl}` : '';

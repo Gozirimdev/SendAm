@@ -88,7 +88,11 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
         network,
       },
     });
-    await tx.user.update({ where: { id: owner.id }, data: { walletId: created.id } });
+    const email = (demoCustomer || roqquCustomer)?.email;
+    await tx.user.update({ where: { id: owner.id }, data: {
+      walletId: created.id,
+      ...(email ? { email: String(email).trim().toLowerCase() } : {}),
+    } });
     createdNow = true;
     return created;
   }, { maxWait: 10000, timeout: 25000 });
