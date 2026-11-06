@@ -4,6 +4,10 @@ const env = process.env.NODE_ENV || 'development';
 
 module.exports = {
   port: process.env.PORT || 3002,
+  email: {
+    apiKey: process.env.RESEND_API_KEY || '',
+    from: process.env.EMAIL_FROM || '',
+  },
   env,
   isProduction: env === 'production',
   databaseUrl: process.env.DATABASE_URL,

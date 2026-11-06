@@ -351,3 +351,9 @@ Before a real-money launch, this backend still needs:
 - REST wallet API, compliance PIN, and KYC-start endpoints are unauthenticated by design and disabled in production by default (see above) — no working production path until real per-user auth exists.
 - No customer web login/signup — WhatsApp phone number is the identity.
 - Fiat ramp execution is stubbed pending provider onboarding.
+
+## Wallet-created emails
+
+Wallet creation through the demo/Roqqu onboarding flow sends a transactional email to the customer email collected during setup. Configure `RESEND_API_KEY` and `EMAIL_FROM` on the API service (not the demo service). Use a sender on a domain verified in Resend, for example `SendAm <notifications@your-domain.com>`. See https://resend.com/docs/api-reference/emails/send-email.
+
+Emails contain the wallet address and network, with a simulated-funds notice for demo wallets. No PINs or setup tokens are included. Existing-wallet lookups do not send emails. Custody flows without a collected email skip this notification. Email errors are logged without customer addresses or credentials and do not fail wallet creation. This is a best-effort notification: there is no background retry or historical backfill. A successful API response means the provider accepted the email, not that inbox delivery was verified.

@@ -5,6 +5,7 @@ const demoWallet = require('../demo/demo-wallet.client');
 const { writeAuditLog } = require('../common/audit.service');
 const prisma = require('../common/prisma');
 const { withIdAlias, withIdAliases } = require('../common/records');
+const { sendWalletCreatedEmail } = require('../services/email.service');
 
 // Wallet provisioning and movement, as seen from the public API.
 //
@@ -28,6 +29,7 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
 
   // Roqqu RAS wallet generation has no documented idempotency key. Serialize
   // first-time provisioning per user so double taps do not create duplicates.
+  let createdNow = false;
   const wallet = await prisma.$transaction(async (tx) => {
     // pg_advisory_xact_lock returns PostgreSQL `void`, which Prisma cannot
     // deserialize from $queryRaw. Cast it to a supported scalar while still
@@ -87,10 +89,11 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
       },
     });
     await tx.user.update({ where: { id: owner.id }, data: { walletId: created.id } });
+    createdNow = true;
     return created;
   }, { maxWait: 10000, timeout: 25000 });
 
-  if (wallet.provider === 'roqqu' || wallet.provider === 'custody' || wallet.provider === 'demo') {
+  if (createdNow && (wallet.provider === 'roqqu' || wallet.provider === 'custody' || wallet.provider === 'demo')) {
     await writeAuditLog({
       actorType: 'system',
       actorId: String(owner.id),
@@ -99,6 +102,11 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
       entityId: String(wallet.id),
       metadata: { provider: wallet.provider, address: wallet.address, chain: wallet.primaryChain },
     });
+  }
+  // Send only after the wallet transaction commits. Existing-wallet lookups
+  // and concurrent provisioning requests must not resend the welcome email.
+  if (createdNow) {
+    await sendWalletCreatedEmail({ wallet, customer: demoCustomer || roqquCustomer });
   }
   return withIdAlias(wallet);
 };
