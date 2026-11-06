@@ -113,6 +113,7 @@ test('provisionWallet creates the wallet, burns the token, and sends a WhatsApp 
           findUnique: async () => setupUser,
           update: async (args) => { userUpdate = args; return { ...setupUser, ...args.data }; },
         },
+        wallet: { findUnique: async () => ({ address: '0xabc', userId: setupUser.id }) },
         webauthnCredential: { findFirst: async () => ({ id: 'cred-1' }) },
         kycProfile: { upsert: async (args) => { kycUpsert = args; return args.create; } },
       },
@@ -124,7 +125,7 @@ test('provisionWallet creates the wallet, burns the token, and sends a WhatsApp 
       assert.equal(result.wallet.address, '0xabc');
       assert.equal(sentMessage.phoneNumber, '+2348000000000');
       assert.match(sentMessage.message, /0xabc/);
-      assert.match(sentMessage.message, /passkey enabled/);
+      assert.match(sentMessage.message, /passkey is enabled/);
       // Onboarding must lift the user off tier 0. Tier 0 carries
       // {daily: 0, single: 0} limits, so a user left there fails every
       // payment they ever attempt.
@@ -135,7 +136,7 @@ test('provisionWallet creates the wallet, burns the token, and sends a WhatsApp 
   );
 });
 
-test('provisionWallet omits "passkey enabled" when no credential was registered', async () => {
+test('provisionWallet omits "passkey is enabled" when no credential was registered', async () => {
   const setupUser = { ...activeUser, termsAcceptedAt: new Date(), pinHash: 'hashed', preferredName: 'Ada' };
   let sentMessage;
   await withStubs(
@@ -145,6 +146,7 @@ test('provisionWallet omits "passkey enabled" when no credential was registered'
           findUnique: async () => setupUser,
           update: async (args) => ({ ...setupUser, ...args.data }),
         },
+        wallet: { findUnique: async () => ({ address: '0xabc', userId: setupUser.id }) },
         webauthnCredential: { findFirst: async () => null },
         kycProfile: { upsert: async () => ({}) },
       },
@@ -153,7 +155,7 @@ test('provisionWallet omits "passkey enabled" when no credential was registered'
     },
     async (onboardingService) => {
       await onboardingService.provisionWallet({ token: 'tok-1' });
-      assert.doesNotMatch(sentMessage.message, /passkey enabled/);
+      assert.doesNotMatch(sentMessage.message, /passkey is enabled/);
     },
   );
 });
