@@ -4,7 +4,11 @@
   "private": true,
   "description": "Standalone SendAm wallet and internal-transfer simulation for pitches.",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "pg": "^8.22.0"
   },
   "engines": {
     "node": ">=20.6"

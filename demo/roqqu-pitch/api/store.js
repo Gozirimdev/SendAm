@@ -70,4 +70,18 @@ const mutate = (callback) => {
   return operation;
 };
 
-module.exports = { read, mutate };
+if (process.env.DATABASE_URL) {
+  const { Pool } = require('pg');
+  const { createPostgresStore } = require('./postgres-store');
+  module.exports = createPostgresStore(new Pool({
+    connectionString: process.env.DATABASE_URL,
+    max: 5,
+    connectionTimeoutMillis: 10000,
+    statement_timeout: 15000,
+  }));
+} else {
+  if (process.env.RENDER_SERVICE_ID && !process.env.DEMO_DATA_DIR) {
+    throw new Error('Set DATABASE_URL for durable demo storage, or DEMO_DATA_DIR to a mounted persistent disk.');
+  }
+  module.exports = { read, mutate };
+}

@@ -46,6 +46,10 @@ const sendError = (res, status, message) => {
 
 const serveStatic = async (pathname, res) => {
   const requested = pathname === '/' ? '/index.html' : pathname;
+  // Never expose environment files, database code, or ledger data as assets.
+  if (!['/index.html', '/styles.css', '/account.css', '/app.js'].includes(requested)) {
+    return sendError(res, 404, 'Not found.');
+  }
   const filePath = path.resolve(ROOT, `.${requested}`);
   if (!filePath.startsWith(`${ROOT}${path.sep}`)) return sendError(res, 404, 'Not found.');
   try {
@@ -82,7 +86,8 @@ server.listen(PORT, HOST, () => {
   console.log(`SendAm wallet pitch demo running at http://${HOST}:${PORT}`);
   console.log('Simulation mode: fake addresses, demo balances, and SendAm-internal transfers only.');
   console.log('Wallet creation limit: 100.');
-  if (process.env.RENDER_SERVICE_ID && !process.env.DEMO_DATA_DIR) {
+  console.log(`Demo storage: ${process.env.DATABASE_URL ? 'PostgreSQL' : 'local file'}`);
+  if (process.env.RENDER_SERVICE_ID && !process.env.DATABASE_URL && !process.env.DEMO_DATA_DIR) {
     console.warn('DEMO_DATA_DIR is not set. Demo wallet data will be lost when this Render service restarts or redeploys.');
   }
 });

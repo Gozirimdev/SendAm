@@ -1,18 +1,20 @@
 # SendAm wallet preview
 
-This folder is a self-contained demo. It does not import the main SendAm app, use its database, or modify its runtime. It runs as a small Node server with a static browser UI.
+This folder is a self-contained demo. It does not import the main SendAm app or modify its runtime. It can share its PostgreSQL connection while storing demo data in a separate `sendam_demo_ledger` table. It runs as a small Node server with a static browser UI.
 
 ## Simulation
 
 This folder is a standalone simulation. It does not call Roqqu or any blockchain. It supports up to 100 simulated wallets. After wallet creation, **Fund account** can be used once to set the balance to a $100 USD equivalent in the selected asset, using illustrative prices. Simulated balances can be transferred only between wallets registered in this preview, on the same network. Swaps are limited to the two configured demo assets for that network and use illustrative prices with a 0.5% demo fee. External addresses are rejected by the server. These addresses cannot receive real crypto.
 
-Wallet records are saved in `data/wallets.json` locally, and are excluded from Git. Set `DEMO_DATA_DIR` to a persistent directory in hosted deployments; without persistent storage, redeploys or restarts can lose wallet records and one-time funding history. To reset the demo and its 100-wallet limit, stop the server and remove `wallets.json` from the configured data directory.
+When `DATABASE_URL` is set, wallets, balances, one-time funding, and transaction history are stored in PostgreSQL. The service creates its own `sendam_demo_ledger` table automatically; the database role needs CREATE TABLE permission. Mutations use transactions and a row lock across server instances. Database failures never fall back to file storage. Existing JSON files are not automatically imported, so back up and migrate any existing file ledger before switching.
+
+Without `DATABASE_URL`, wallet records are saved in `data/wallets.json` locally, and are excluded from Git. Set `DEMO_DATA_DIR` to a persistent directory in hosted deployments; without persistent storage, redeploys or restarts can lose wallet records and one-time funding history. To reset the demo and its 100-wallet limit, stop the server and remove `wallets.json` from the configured data directory.
 
 ## Run locally
 
 Requirements: Node.js 20.6 or newer. From this folder:
 
-Copy `.env.example` to `.env`, then run `npm start`.
+Copy `.env.example` to `.env`, then run `npm install` and `npm start`.
 
 PowerShell:
 
@@ -32,7 +34,7 @@ Open `http://127.0.0.1:4178`.
 
 ## Connect WhatsApp
 
-Deploy this folder as a separate Render web service (root directory `demo/roqqu-pitch`, start command `npm start`) and set `DEMO_HOST=0.0.0.0` on that service. Attach a persistent disk to the demo service and set `DEMO_DATA_DIR` to its mount path (for example, `/var/data`). Then set `SENDAM_DEMO_WALLET_API_URL` on the SendAm API service to the demo service's HTTPS base URL and redeploy the API. WhatsApp wallet creation, the **Fund account** button, and balance checks will use the simulator. Funding is one-time and targets a $100 USD equivalent balance. Remove that API variable to return WhatsApp onboarding to the configured live wallet providers.
+Deploy this folder as a separate Render web service (root directory `demo/roqqu-pitch`, start command `npm start`) and set `DEMO_HOST=0.0.0.0` on that service. Set the build command to `npm ci`. Add `DATABASE_URL` with the same PostgreSQL connection string used by the SendAm API service, and remove `DEMO_DATA_DIR`. PostgreSQL storage works without a Render disk. Alternatively, for file storage, attach a persistent disk and set `DEMO_DATA_DIR` to its mount path. Then set `SENDAM_DEMO_WALLET_API_URL` on the SendAm API service to the demo service's HTTPS base URL and redeploy the API. WhatsApp wallet creation, the **Fund account** button, and balance checks will use the simulator. Funding is one-time and targets a $100 USD equivalent balance. Remove that API variable to return WhatsApp onboarding to the configured live wallet providers.
 
 ## Demo API routes
 
@@ -62,3 +64,7 @@ Wallet creation accepts `{ "network": "erc20", "customer": { "email": "ada@examp
 - Internal SendAm-demo transfers and same-network asset swaps, checked and applied atomically on the server
 - Hard server-side limit of 100 wallets
 - No real Roqqu calls, deposits, withdrawals, swaps, or blockchain balance changes
+
+## Storage verification
+
+Run `npm test` with `DEMO_TEST_DATABASE_URL` set to a PostgreSQL database where the test role may create schemas. The integration test creates and removes an isolated random schema and checks restart persistence, concurrent writes, rollback, and idempotent mutations. Without that variable the database test is skipped.
