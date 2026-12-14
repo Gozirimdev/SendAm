@@ -15,7 +15,7 @@ const GET_STARTED_TTL_MS = 15 * 60 * 1000;
 const REGISTRATION_TOKEN_TTL_MS = 30 * 60 * 1000;
 const WALLET_CREATE_BUTTON = 'sendam_create_wallet';
 const FUND_ACCOUNT_BUTTON = 'sendam_fund_account';
-const NAME_PITCH = "Hey! I'm SendAm - send and receive crypto right here on WhatsApp, no exchange or app needed. What should I call you?";
+const NAME_PITCH = "Hey! I'm SendAm. I can help you create a wallet right here on WhatsApp. What should I call you?";
 
 const resolveUser = async (phoneNumber, whatsappName) => {
   let user = await prisma.user.findUnique({ where: { phoneNumber } });
@@ -82,7 +82,7 @@ const sendFirstWelcome = async ({ phoneNumber, user }) => {
   const name = user.preferredName || user.whatsappName;
   const bodyText = config.demoWallet.baseUrl
     ? `Hi${name ? ` ${name}` : ''}! 👋 Welcome to SendAm. Tap below to create a simulated wallet and explore the experience. This wallet cannot receive real crypto.`
-    : `Hi${name ? ` ${name}` : ''}! 👋 Welcome to SendAm. Send and receive money right here on WhatsApp. Tap below to create your wallet and get started.`;
+    : `Hi${name ? ` ${name}` : ''}! 👋 Welcome to SendAm. Tap below to create your wallet. Live deposits and transfers are not enabled yet.`;
   await sendReplyButtons(phoneNumber, {
     bodyText,
     buttons: [{ id: WALLET_CREATE_BUTTON, title: 'Create wallet' }],
@@ -260,7 +260,7 @@ const completeNameCollection = async ({ phoneNumber, user, name }) => {
   });
   await sendTextMessage(
     phoneNumber,
-    `Nice to meet you, ${name}! Want me to set up your SendAm wallet now, so you can send and receive money right here on WhatsApp? (yes/no)`
+    `Nice to meet you, ${name}! Want me to create your SendAm wallet now? Live deposits and transfers are not enabled yet. (yes/no)`
   );
 };
 

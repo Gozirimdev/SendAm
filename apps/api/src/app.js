@@ -9,7 +9,6 @@ const walletRoutes = require('./routes/wallet.routes');
 const onboardingRoutes = require('./routes/onboarding.routes');
 const paymentConfirmationRoutes = require('./routes/paymentConfirmation.routes');
 const adminRoutes = require('./routes/admin.routes');
-const escrowRoutes = require('./escrow/escrow.routes');
 const complianceRoutes = require('./compliance/compliance.routes');
 const pricingRoutes = require('./pricing/pricing.routes');
 
@@ -19,7 +18,6 @@ const PostgresRateStore = require('./middlewares/postgresRateStore');
 const config = require('./config/env');
 const logger = require('./utils/logger');
 const prisma = require('./common/prisma');
-const liskAdapter = require('./chain/lisk.reader');
 const whatsappService = require('./services/whatsapp.service');
 const flowCrypto = require('./whatsapp/flow.crypto');
 const featureReadiness = require('./common/featureReadiness');
@@ -77,16 +75,6 @@ app.get('/health', async (req, res) => {
   }
 });
 
-// Lisk RPC health, for diagnosing balance-lookup failures without shell access
-// to the deploy host. Reports which step of the balance path fails — missing
-// envs vs. an unreachable/timing-out RPC vs. a bad contract address — so an
-// operator locked out of the backend can tell them apart over HTTP. No secrets
-// are returned. 200 when the full path works, 503 otherwise.
-app.get('/health/lisk', async (req, res) => {
-  const result = await liskAdapter.checkHealth();
-  res.status(result.ok ? 200 : 503).json(result);
-});
-
 // Which user-facing features are actually configured, and the exact env var to
 // set for each one that isn't. These all degrade quietly by design, so without
 // this the first signal that something is switched off is a user being told a
@@ -133,7 +121,6 @@ app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/payment-confirmation', paymentConfirmationRoutes);
 
 app.use('/api/admin', adminRoutes);
-app.use('/api/escrow', escrowRoutes);
 app.use('/api/compliance', complianceRoutes);
 app.use('/api/pricing', pricingRoutes);
 

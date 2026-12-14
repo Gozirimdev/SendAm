@@ -1,6 +1,5 @@
 const config = require('../config/env');
 const flowCrypto = require('../whatsapp/flow.crypto');
-const faucet = require('../faucet/faucet.service');
 const whatsappService = require('../services/whatsapp.service');
 
 const aiReadiness = () => {
@@ -60,28 +59,6 @@ const readiness = () => ({
         ready: false,
         reason:
           'WHATSAPP_PIN_FLOW_ID / WHATSAPP_FLOW_PRIVATE_KEY are not set — PINs fall back to being typed into the chat thread, where they persist in message history. See docs/whatsapp-pin-flow.md',
-      },
-
-  gasTopUp: config.lisk.gasWalletAddress
-    ? { ready: true, wallet: config.lisk.gasWalletAddress }
-    : {
-        ready: false,
-        reason:
-          'LISK_GAS_WALLET_ADDRESS is not set — new wallets are never funded with ETH, so their first send reverts. Ask sendam-custody for the reserved "system:lisk-gas-wallet" ref and fund the address it returns.',
-      },
-
-  // Reports the configured treasury when there is one. Without it the faucet
-  // provisions its own on first use, which is a database round trip and so
-  // can't be resolved from this synchronous snapshot — say so rather than
-  // imply nothing is set up.
-  faucet: faucet.configured()
-    ? {
-        ready: true,
-        treasury: faucet.configuredTreasury() || 'auto-provisioned in the database on first "fund me"',
-      }
-    : {
-        ready: false,
-        reason: `"fund me" is unavailable: ${faucet.unavailableReason()}.`,
       },
 });
 

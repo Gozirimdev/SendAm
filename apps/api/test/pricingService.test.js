@@ -13,7 +13,7 @@ const stubModule = (path, stub) => {
 // getExchangeRate calls exchangerate-api directly via axios with a hardcoded
 // URL (not injectable through config), so we stub the axios module itself
 // rather than spinning up a local server — same require-cache-substitution
-// technique as gasTopup.test.js.
+// technique as the other API service tests.
 const stubAxiosGet = (impl) => stubModule('axios', { get: impl });
 
 const freshPricingService = () => {
@@ -38,7 +38,7 @@ test('createQuote uses the flat 1% local estimate when settlement is not configu
   });
   const pricing = freshPricingService();
 
-  const quote = await pricing.createQuote({ userId: 'u1', sourceCurrency: 'USDC', targetCurrency: 'USDC', sourceAmount: '100', route: 'lisk', provider: 'lisk' });
+  const quote = await pricing.createQuote({ userId: 'u1', sourceCurrency: 'USDC', targetCurrency: 'USDC', sourceAmount: '100', route: 'ethereum', provider: 'privy' });
   assert.equal(quote.fee, '1.00');
 });
 
@@ -46,7 +46,7 @@ test('createQuote prefers the settlement quote fee breakdown when configured', a
   stubModule('../src/settlement/settlement.client', {
     configured: () => true,
     quote: async (args) => {
-      assert.equal(args.chain, 'lisk');
+      assert.equal(args.chain, 'ethereum');
       assert.equal(args.asset, 'USDC');
       assert.equal(args.netMinorUnits, '100000000');
       return { quoteId: 'sq1', swapFee: '10000', gasEstimate: '5000', margin: '2000' };
@@ -57,7 +57,7 @@ test('createQuote prefers the settlement quote fee breakdown when configured', a
   });
   const pricing = freshPricingService();
 
-  const quote = await pricing.createQuote({ userId: 'u1', sourceCurrency: 'USDC', targetCurrency: 'USDC', sourceAmount: '100', route: 'lisk', provider: 'lisk' });
+  const quote = await pricing.createQuote({ userId: 'u1', sourceCurrency: 'USDC', targetCurrency: 'USDC', sourceAmount: '100', route: 'ethereum', provider: 'privy' });
   // (10000 + 5000 + 2000) minor units = 0.017 USDC
   assert.equal(quote.fee, '0.02');
   assert.deepEqual(quote.metadata, { settlementQuoteId: 'sq1' });
@@ -73,7 +73,7 @@ test('createQuote falls back to the local estimate when the settlement quote cal
   });
   const pricing = freshPricingService();
 
-  const quote = await pricing.createQuote({ userId: 'u1', sourceCurrency: 'USDC', targetCurrency: 'USDC', sourceAmount: '100', route: 'lisk', provider: 'lisk' });
+  const quote = await pricing.createQuote({ userId: 'u1', sourceCurrency: 'USDC', targetCurrency: 'USDC', sourceAmount: '100', route: 'ethereum', provider: 'privy' });
   assert.equal(quote.fee, '1.00');
   assert.equal(quote.metadata, undefined);
 });
@@ -147,14 +147,14 @@ test('tokenToNaira uses an explicit usdPrice for a non-stable token', async () =
   stubAxiosGet(async () => ({ data: { conversion_rate: 1400 } }));
   const pricing = freshPricingService();
   // 2 tokens × $3 × 1400
-  assert.equal(await pricing.tokenToNaira({ amount: '2', usdPrice: 3, symbol: 'LSK' }), 8400);
+  assert.equal(await pricing.tokenToNaira({ amount: '2', usdPrice: 3, symbol: 'DAI' }), 8400);
 });
 
 test('tokenToNaira returns null (no invented value) when a non-stable token has no known price', async () => {
   let callCount = 0;
   stubAxiosGet(async () => { callCount += 1; return { data: { conversion_rate: 1400 } }; });
   const pricing = freshPricingService();
-  assert.equal(await pricing.tokenToNaira({ amount: '2', symbol: 'LSK' }), null);
+  assert.equal(await pricing.tokenToNaira({ amount: '2', symbol: 'DAI' }), null);
   // Returns before ever needing the FX rate.
   assert.equal(callCount, 0);
 });

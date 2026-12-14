@@ -13,7 +13,7 @@ const stubModule = (path, stub) => {
 // persisted, errors propagated) — not @simplewebauthn/server's own
 // cryptographic attestation verification, which has its own test suite
 // upstream. Both the library and prisma are stubbed at the require-cache
-// level, same technique as gasTopup.test.js/settlementReconciliation.test.js.
+// level, same technique as the other API service tests.
 const withStubs = ({ serverLib, prismaStub }, run) => {
   delete require.cache[require.resolve('../src/config/env')];
   stubModule('@simplewebauthn/server', serverLib);

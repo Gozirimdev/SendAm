@@ -30,6 +30,6 @@ What actually happened (include error messages / logs if relevant).
 - Surface: WhatsApp bot / REST API / admin dashboard / landing
 - OS:
 - Node version:
-- Network: Lisk Sepolia testnet
+- Wallet type: Privy or simulated preview
 
 ## Additional context

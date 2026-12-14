@@ -61,9 +61,7 @@ function looksLikeCommand(text) {
     /^wallet$/i,                 // "wallet"
     /^history$/i,                // "history"
     /^transactions?$/i,          // "transaction" or "transactions"
-    /^fund\s+me$/i,              // "fund me"
     /^setup$/i,                  // "setup"
-    /^escrow$/i,                 // "escrow"
     /^receipt$/i,                // "receipt"
   ];
 

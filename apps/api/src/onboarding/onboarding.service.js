@@ -53,9 +53,8 @@ const provisionWallet = async ({ token }) => {
     throw new Error('Finish setting up your PIN and accepting the terms to activate your wallet.');
   }
 
-  // WhatsApp onboarding now provisions the selected network before asking the
-  // user to set a PIN. Never fall back to the historical default chain here:
-  // an old or replayed setup link must not silently create a Lisk wallet.
+  // WhatsApp onboarding provisions the wallet before asking the user to set a
+  // PIN. Never create a wallet from an old or replayed setup link.
   const existingWallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
   if (!existingWallet) {
     throw new Error('Choose and create a wallet from WhatsApp before finishing setup.');

@@ -97,8 +97,8 @@ const requestConfirmation = async ({ phoneNumber, user, intent }) => {
     );
     return;
   }
-  if (wallet.provider !== 'demo' && wallet.primaryChain !== 'lisk') {
-    await sendTextMessage(phoneNumber, 'Payments are not enabled for this wallet network yet. No payment was started.');
+  if (wallet.provider !== 'demo') {
+    await sendTextMessage(phoneNumber, 'Live transfers are not enabled yet. No payment was started.');
     return;
   }
 

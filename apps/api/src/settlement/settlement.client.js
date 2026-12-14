@@ -18,7 +18,7 @@ const client = () => {
 };
 
 // Body is pre-serialized once and signed byte-for-byte — same reasoning as
-// sendamAi.client.js / paymaster.client.js.
+// sendamAi.client.js.
 const request = async (method, path, payload, { idempotencyKey } = {}) => {
   const rawBody = payload === undefined ? '' : JSON.stringify(payload);
   const headers = {

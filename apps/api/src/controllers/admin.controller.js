@@ -33,7 +33,6 @@ const getStats = async (req, res, next) => {
       successfulTransactions,
       failedTransactions,
       pendingTransactions,
-      openEscrows,
       pendingKyc,
       voiceCommands,
       activeCashoutLocations,
@@ -44,7 +43,6 @@ const getStats = async (req, res, next) => {
       prisma.transaction.count({ where: { status: 'success' } }),
       prisma.transaction.count({ where: { status: 'failed' } }),
       prisma.transaction.count({ where: { status: { in: ['pending', 'processing'] } } }),
-      prisma.escrow.count({ where: { status: { in: ['funding', 'locked', 'disputed'] } } }),
       prisma.kycProfile.count({ where: { status: { in: ['pending', 'review'] } } }),
       prisma.voiceCommand.count(),
       prisma.cashoutLocation.count({ where: { status: 'active' } }),
@@ -57,7 +55,6 @@ const getStats = async (req, res, next) => {
       successfulTransactions,
       failedTransactions,
       pendingTransactions,
-      openEscrows,
       pendingKyc,
       voiceCommands,
       activeCashoutLocations,
@@ -101,8 +98,8 @@ const getWallets = async (req, res, next) => {
       }),
       prisma.wallet.count(),
     ]);
-    // No key redaction needed: this process never stores one. Signing keys live
-    // in sendam-custody, and nothing here can read them.
+    // This process stores public wallet data only; provider signing keys never
+    // enter these records.
     sendPaginated(res, withIdAliases(wallets.map((wallet) => ({
       ...wallet,
       userId: wallet.user,
@@ -128,21 +125,6 @@ const getTransactions = async (req, res, next) => {
       ...transaction,
       userId: transaction.user,
     }))), { page, limit, total });
-  } catch (error) {
-    next(error);
-  }
-};
-
-const getEscrows = async (_req, res, next) => {
-  try {
-    const escrows = await prisma.escrow.findMany({
-      include: { creator: { select: { phoneNumber: true, whatsappName: true } } },
-      orderBy: { createdAt: 'desc' },
-    });
-    sendSuccess(res, withIdAliases(escrows.map((escrow) => ({
-      ...escrow,
-      creatorId: escrow.creator,
-    }))));
   } catch (error) {
     next(error);
   }
@@ -183,8 +165,7 @@ const getSystemHealth = async (_req, res, next) => {
       api: 'ok',
       database: 'ok',
       queues: process.env.REDIS_URL || process.env.UPSTASH_REDIS_URL ? 'redis-configured' : 'inline-dev-mode',
-      primarySettlement: 'lisk',
-      walletProvider: 'custody',
+      walletProvider: 'privy',
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
@@ -198,7 +179,6 @@ module.exports = {
   getUsers,
   getWallets,
   getTransactions,
-  getEscrows,
   getKycProfiles,
   getAuditLogs,
   getSystemHealth,

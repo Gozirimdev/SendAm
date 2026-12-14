@@ -1,12 +1,11 @@
 const walletService = require('../account/account.service');
-const { tokenToNaira, getUsdToNairaRate } = require('../pricing/pricing.service');
+const { getUsdToNairaRate } = require('../pricing/pricing.service');
 const { sendTextMessage } = require('../services/whatsapp.service');
 const prisma = require('../common/prisma');
 const logger = require('../utils/logger');
 const sendamAi = require('../sendamAi/sendamAi.client');
 const config = require('../config/env');
 const { writeAuditLog } = require('../common/audit.service');
-const faucet = require('../faucet/faucet.service');
 const demoWallet = require('../demo/demo-wallet.client');
 const menuService = require('./menu.service');
 const { hasCompletedKyc } = require('./kycAccess.service');
@@ -14,7 +13,7 @@ const conversationRouter = require('./conversationRouter');
 const conversationService = require('../ai/conversation.service');
 const {
   mapDecodedIntent, parseSendCommand, formatWalletBalance,
-  resolveGreetingReply, personalizeGreeting, matchesFundRequest,
+  resolveGreetingReply, personalizeGreeting,
 } = require('./assistant.helpers');
 const {
   resolveUser, WALLET_CREATE_BUTTON, sendFirstWelcome, sendWalletAssetPicker, sendKycLink, startNameCollection,
@@ -45,14 +44,6 @@ const sendLocalCurrencyEstimate = async ({ phoneNumber, user }) => {
       await demoWallet.ensureWalletRegistered({ wallet, userId: user.id });
       const balance = await demoWallet.getWalletBalance({ address: wallet.address });
       nairaValue = Number(balance.usdValue) * await getUsdToNairaRate();
-    } else if (wallet.primaryChain === 'lisk') {
-      const balances = await walletService.tokenBalances({ wallet });
-      const values = await Promise.all(balances.map((item) => tokenToNaira({
-        amount: item.amount,
-        usdPrice: item.usdPrice,
-        symbol: item.symbol,
-      })));
-      nairaValue = values.filter(Number.isFinite).reduce((total, value) => total + value, 0);
     }
 
     if (!Number.isFinite(nairaValue)) {
@@ -221,37 +212,14 @@ const processMessage = async (phoneNumber, whatsappName, incomingText, interacti
     return;
   }
 
-  // Testnet funding on request. Users can't do this themselves — their key is
-  // held by sendam-custody and never handed out, so the usual
-  // faucet-then-bridge route isn't open to them. Checked before the generic
-  // command matching below so "fund me" can't be read as something else.
-  if (matchesFundRequest(normalized)) {
-    if (!faucet.configured()) {
-      // "Top up the faucet" implied one exists and is empty. Usually it simply
-      // isn't set up — most deployments fund testers directly instead
-      // (scripts/fund-user.js), so ask for the thing that actually happens.
-      await sendTextMessage(
-        phoneNumber,
-        "I can't send test funds myself here — ask the team to fund your wallet and they can do it from their side."
-      );
-      return;
-    }
-    const result = await faucet.dispense({ user });
-    await sendTextMessage(phoneNumber, result.message);
-    return;
-  }
-
   // 'hi'/'hello' deliberately fall through to sendam-ai below instead of a
   // static reply here — GREETING now gets a tone-matched response instead of
   // one fixed line every time. 'help'/'menu' stay static: they're an
   // explicit request for the command list, not a greeting.
   if (['help', 'menu'].includes(normalized)) {
-    const faucetLine = faucet.configured()
-      ? '\n\nTesting? Say "fund me" and I\'ll send you test USDC.'
-      : '';
     await sendTextMessage(
       phoneNumber,
-      `SendAm can help with send money, receive money, balance, my address, escrow, nearby cash-out, contacts, transaction history, and receipts.${faucetLine}`
+      'SendAm can help create a wallet and show its address. Balance checks and live transfers are not available yet.'
     );
     return;
   }
@@ -271,33 +239,12 @@ const processMessage = async (phoneNumber, whatsappName, incomingText, interacti
         );
         return;
       }
-      if (wallet.primaryChain !== 'lisk') {
-        await sendTextMessage(phoneNumber, 'Balance checks are not enabled for this wallet network yet.');
+      if (wallet.provider !== 'demo') {
+        await sendTextMessage(phoneNumber, 'Balance checks are not enabled for this wallet yet.');
         return;
       }
-      let entries;
-      try {
-        const tokens = await walletService.tokenBalances({ wallet });
-        entries = await Promise.all(tokens.map(async (t) => ({
-          symbol: t.symbol,
-          amount: t.amount,
-          naira: await tokenToNaira({ amount: t.amount, usdPrice: t.usdPrice, symbol: t.symbol }),
-        })));
-      } catch (explorerError) {
-        // The explorer being down/misconfigured must not cost the user their
-        // balance — fall back to the direct on-chain USDC read.
-        logger.warn(`Token listing failed for ${phoneNumber}, falling back to USDC read: ${explorerError.message}`);
-        const usdc = await walletService.balance({ wallet });
-        const value = usdc.value || usdc.displayValue;
-        entries = value
-          ? [{ symbol: 'USDC', amount: value, naira: await tokenToNaira({ amount: value, symbol: 'USDC' }) }]
-          : [];
-      }
-      await sendTextMessage(phoneNumber, formatWalletBalance(entries));
+      await sendTextMessage(phoneNumber, 'Balance checks are not enabled for this wallet yet.');
     } catch (error) {
-      // A chain RPC outage/misconfiguration must not leave the user with no
-      // reply at all (this is the first place a real Lisk network call
-      // happens — wallet creation itself never touches the RPC).
       logger.error(`Balance lookup failed for ${phoneNumber}: ${error.message}`);
       await sendTextMessage(phoneNumber, "Couldn't fetch your balance right now — please try again shortly.");
     }
@@ -310,19 +257,24 @@ const processMessage = async (phoneNumber, whatsappName, incomingText, interacti
       await sendWalletAssetPicker(phoneNumber);
       return;
     }
+    if (!['privy', 'demo'].includes(existingWallet.provider)) {
+      await sendTextMessage(phoneNumber, 'This account has an older wallet that is not supported. Please contact SendAm support before using its address.');
+      return;
+    }
     const wallet = await walletService.createOrGetWallet({ user });
     const addr = wallet.address || wallet.publicKey;
-    const link = wallet.primaryChain === 'lisk' && config.lisk.explorerBaseUrl
-      ? `\nView on explorer: ${config.lisk.explorerBaseUrl}/address/${addr}`
-      : '';
-    await sendTextMessage(phoneNumber, `Your SendAm wallet address:\n${addr}${link}`);
+    await sendTextMessage(phoneNumber, `Your SendAm wallet address:\n${addr}`);
     return;
   }
 
   if (normalized.includes('receive')) {
+    if (existingWallet && !['privy', 'demo'].includes(existingWallet.provider)) {
+      await sendTextMessage(phoneNumber, 'This account has an older wallet that is not supported. Please contact SendAm support before using its address.');
+      return;
+    }
     const wallet = await walletService.createOrGetWallet({ user });
     const addr = wallet.address || wallet.publicKey;
-    await sendTextMessage(phoneNumber, `To receive money on SendAm, share your phone number, or give the sender your wallet address:\n${addr}`);
+    await sendTextMessage(phoneNumber, `Your SendAm wallet address is:\n${addr}\nLive deposits and transfers are not enabled yet, so do not send funds to this address.`);
     return;
   }
 
@@ -355,10 +307,6 @@ const processMessage = async (phoneNumber, whatsappName, incomingText, interacti
     return;
   }
 
-  if (normalized.includes('escrow')) {
-    await sendTextMessage(phoneNumber, 'Escrow is available for protected payments. Tell me the amount, recipient, and release terms.');
-    return;
-  }
 
   // Explicit "send <amount> to <recipient>" — handled locally so it works even
   // when sendam-ai is unavailable. Free-form phrasing still falls to decode below.
@@ -443,7 +391,7 @@ const processMessage = async (phoneNumber, whatsappName, incomingText, interacti
     return;
   }
 
-  await sendTextMessage(phoneNumber, 'I can help you send money, check balance, receive money, start escrow, find cash-out agents, or show receipts.');
+  await sendTextMessage(phoneNumber, 'I can help create a wallet and show its address. Balance checks and live transfers are not available yet.');
 };
 
 module.exports = {
@@ -453,5 +401,4 @@ module.exports = {
   formatWalletBalance,
   resolveGreetingReply,
   personalizeGreeting,
-  matchesFundRequest,
 };

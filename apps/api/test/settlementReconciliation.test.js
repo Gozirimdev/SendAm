@@ -26,9 +26,9 @@ test('credits the treasury account for the transaction fee, in minor units', asy
     },
     async (recordFeeReconciliation) => {
       await recordFeeReconciliation({
-        transaction: { id: 'tx1', rail: 'lisk', asset: 'USDC', metadata: { fee: '5.00' } },
+        transaction: { id: 'tx1', rail: 'ethereum', asset: 'USDC', metadata: { fee: '5.00' } },
       });
-      assert.equal(creditArgs.chain, 'lisk');
+      assert.equal(creditArgs.chain, 'ethereum');
       assert.equal(creditArgs.asset, 'USDC');
       assert.equal(creditArgs.amountMinorUnits, '5000000');
       assert.equal(creditArgs.idempotencyKey, 'tx1');
@@ -40,7 +40,7 @@ test('does nothing when settlement is not configured', async () => {
   await withStubs(
     { configured: () => false, credit: async () => { throw new Error('should not be called'); } },
     async (recordFeeReconciliation) => {
-      await recordFeeReconciliation({ transaction: { id: 'tx2', rail: 'lisk', asset: 'USDC', metadata: { fee: '5.00' } } });
+      await recordFeeReconciliation({ transaction: { id: 'tx2', rail: 'ethereum', asset: 'USDC', metadata: { fee: '5.00' } } });
     },
   );
 });
@@ -49,7 +49,7 @@ test('does nothing when there is no fee on the transaction', async () => {
   await withStubs(
     { configured: () => true, credit: async () => { throw new Error('should not be called'); } },
     async (recordFeeReconciliation) => {
-      await recordFeeReconciliation({ transaction: { id: 'tx3', rail: 'lisk', asset: 'USDC', metadata: {} } });
+      await recordFeeReconciliation({ transaction: { id: 'tx3', rail: 'ethereum', asset: 'USDC', metadata: {} } });
     },
   );
 });
@@ -58,7 +58,7 @@ test('never throws when the settlement call fails (logs instead)', async () => {
   await withStubs(
     { configured: () => true, credit: async () => { throw new Error('settlement is down'); } },
     async (recordFeeReconciliation) => {
-      await recordFeeReconciliation({ transaction: { id: 'tx4', rail: 'lisk', asset: 'USDC', metadata: { fee: '1.00' } } });
+      await recordFeeReconciliation({ transaction: { id: 'tx4', rail: 'ethereum', asset: 'USDC', metadata: { fee: '1.00' } } });
     },
   );
 });

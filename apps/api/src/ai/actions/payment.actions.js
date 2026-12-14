@@ -1,10 +1,8 @@
-const { resolveDestination, describeFailure } = require('../../whatsapp/recipient.service');
-const pinFlow = require('../../whatsapp/pinFlow.service');
 const prisma = require('../../common/prisma');
 
 const prepareTransfer = {
   name: 'prepare_transfer',
-  description: 'Prepare a payment for PIN confirmation. IMPORTANT: This does NOT execute the payment - it only prepares it and prompts the user for their PIN. The user must then enter their PIN to authorize. Use this when the user clearly wants to send money to someone.',
+  description: 'Live transfers are currently unavailable. Explain that SendAm can create a Privy wallet and show its address, but cannot send funds yet.',
   parameters: {
     amount: {
       type: 'number',
@@ -41,78 +39,18 @@ const prepareTransfer = {
       };
     }
 
-    try {
-      // Check user has PIN set
-      if (!user.pinHash) {
-        return {
-          success: false,
-          needsSetup: true,
-          error: 'You need to set up a PIN before sending money. Reply "setup" to get started.',
-        };
-      }
-
-      // Check user has wallet
-      const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
-      if (!wallet?.address) {
-        return {
-          success: false,
-          needsSetup: true,
-          error: 'You don\'t have a SendAm wallet yet. Reply "setup" to create one.',
-        };
-      }
-      if (wallet.primaryChain !== 'lisk') {
-        return {
-          success: false,
-          error: 'Payments are not enabled for this wallet network yet.',
-        };
-      }
-
-      // Resolve recipient
-      const recipient = await resolveDestination({ user, recipient: args.recipient });
-      if (!recipient.ok) {
-        return {
-          success: false,
-          error: `Could not resolve recipient: ${describeFailure(recipient)}`,
-        };
-      }
-
-      // Prepare pending send
-      const asset = args.asset ? String(args.asset).toUpperCase() : 'USDC';
-      const pendingSend = {
-        amount: String(args.amount),
-        asset,
-        destination: recipient.destination,
-        alias: recipient.label,
-        routeType: 'domestic',
-        requestedAt: new Date(),
-        flowToken: pinFlow.newFlowToken(),
-        pinAttempts: 0,
-        via: 'ai_action',
-      };
-
-      // Store pending send on user
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { pendingSend },
-      });
-
-      return {
-        success: true,
-        prepared: true,
-        details: {
-          amount: args.amount,
-          asset,
-          recipient: recipient.label || recipient.destination,
-          destinationAddress: recipient.destination,
-        },
-        message: 'Payment prepared. The user will now be prompted to enter their PIN to confirm.',
-      };
-    } catch (error) {
+    const wallet = await prisma.wallet.findUnique({ where: { userId: user.id } });
+    if (!wallet?.address) {
       return {
         success: false,
-        error: `Failed to prepare transfer: ${error.message}`,
+        needsSetup: true,
+        error: 'You do not have a SendAm wallet yet. Reply "setup" to create one.',
       };
     }
+    return {
+      success: false,
+      error: 'Live transfers are not enabled yet. You can still create your wallet and view its address.',
+    };
   },
 };
 

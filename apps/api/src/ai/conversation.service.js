@@ -112,7 +112,7 @@ class ConversationService {
       logger.error(`AI conversation failed for ${phoneNumber}:`, error);
 
       // Graceful degradation: return helpful error message
-      return "I'm having trouble processing that right now. You can still use commands like 'balance', 'send [amount] to [recipient]', or 'fund me' for testnet funds.";
+      return "I'm having trouble processing that right now. You can still create a wallet or ask for its address. Live balance checks and transfers are not available yet.";
     }
   }
 

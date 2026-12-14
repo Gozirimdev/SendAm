@@ -1,5 +1,3 @@
-const custody = require('../custody/custody.client');
-const lisk = require('../chain/lisk.reader');
 const privy = require('../privy/privy.client');
 const demoWallet = require('../demo/demo-wallet.client');
 const { writeAuditLog } = require('../common/audit.service');
@@ -7,9 +5,8 @@ const prisma = require('../common/prisma');
 const { withIdAlias, withIdAliases } = require('../common/records');
 const { sendWalletCreatedEmail } = require('../services/email.service');
 
-// Wallet key creation and signing stay with the configured wallet provider.
-// This service stores provider IDs and public addresses, plus read paths and
-// the audit trail; it never handles private key material.
+// Wallet key creation stays with the configured provider. This service stores
+// provider IDs and public addresses and never handles private key material.
 
 const createOrGetWallet = async ({ user, phoneNumber, chain = 'ethereum', provider = 'privy', demoNetwork, demoCustomer, asset }) => {
   let owner = user;
@@ -19,9 +16,11 @@ const createOrGetWallet = async ({ user, phoneNumber, chain = 'ethereum', provid
   }
 
   const existing = await prisma.wallet.findUnique({ where: { userId: owner.id } });
-  if (existing) return withIdAlias(existing);
-  if (!['privy', 'demo'].includes(provider) && !chain) {
-    throw new Error('Choose a supported wallet network before creating a new wallet.');
+  if (existing) {
+    if (!['privy', 'demo'].includes(existing.provider)) {
+      throw new Error('This account has an older wallet that is not supported. Contact SendAm support to migrate it.');
+    }
+    return withIdAlias(existing);
   }
 
   // Serialize first-time provisioning per user so double taps do not create
@@ -62,15 +61,7 @@ const createOrGetWallet = async ({ user, phoneNumber, chain = 'ethereum', provid
       network = `demo:${generated.network}:${generated.asset.toLowerCase()}`;
       supportedChains = [savedChain];
     } else {
-      if (provider !== 'custody') throw new Error(`Unsupported wallet provider: ${provider}.`);
-      const custodied = await custody.createWallet({ ref: owner.id, chain });
-      if (String(custodied.chain || '').toLowerCase() !== String(chain).toLowerCase()) {
-        throw new Error(`Wallet provider did not confirm the requested ${chain} network.`);
-      }
-      address = custodied.address;
-      providerWalletId = custodied.ref;
-      savedProvider = 'custody';
-      network = 'custody';
+      throw new Error(`Unsupported wallet provider: ${provider}.`);
     }
 
     const created = await tx.wallet.create({
@@ -95,7 +86,7 @@ const createOrGetWallet = async ({ user, phoneNumber, chain = 'ethereum', provid
     return created;
   }, { maxWait: 10000, timeout: 25000 });
 
-  if (createdNow && ['privy', 'custody', 'demo'].includes(wallet.provider)) {
+  if (createdNow && ['privy', 'demo'].includes(wallet.provider)) {
     await writeAuditLog({
       actorType: 'system',
       actorId: String(owner.id),
@@ -118,54 +109,17 @@ const getWalletByPhoneNumber = async (phoneNumber) => {
   return withIdAlias(wallet);
 };
 
-const addressOf = (wallet) => wallet.address || wallet.publicKey;
-const requireLiskWallet = (wallet) => {
-  if (wallet?.primaryChain !== 'lisk') {
-    throw new Error('Balance reads and transfers are not enabled for this wallet network.');
-  }
+const walletOperationsUnavailable = () => {
+  throw new Error('Balance reads and live transfers are not enabled for this wallet yet.');
 };
 
-const balance = async ({ wallet }) => {
-  requireLiskWallet(wallet);
-  return lisk.getBalance({ address: addressOf(wallet) });
-};
+const balance = async () => walletOperationsUnavailable();
 
-// All tokens the wallet holds (native + ERC-20), for the multi-token balance view.
-const tokenBalances = async ({ wallet, limit }) => {
-  requireLiskWallet(wallet);
-  return lisk.getTokenBalances({ address: addressOf(wallet), limit });
-};
+const tokenBalances = async () => walletOperationsUnavailable();
 
-// Confirms a transfer can actually succeed before it is submitted — separately
-// checking the token balance and the native balance that pays for gas. Runs
-// locally against public chain data; custody is only asked once the answer is
-// yes, so a doomed send never consumes an idempotency key.
-const preflightSend = async ({ wallet, destination, amount, tokenAddress }) => {
-  requireLiskWallet(wallet);
-  return lisk.preflightTransfer({
-    fromAddress: addressOf(wallet),
-    destination,
-    amount,
-    tokenAddress,
-  });
-};
+const preflightSend = async () => walletOperationsUnavailable();
 
-// `idempotencyKey` is not optional: custody requires one on every transfer so a
-// replayed request cannot become a double spend. Callers pass the Transaction
-// row's id — one payment, one key.
-const sendToken = async ({ wallet, destination, amount, tokenAddress, idempotencyKey }) => {
-  requireLiskWallet(wallet);
-  const result = await custody.transfer({
-    from: addressOf(wallet),
-    to: destination,
-    amount,
-    tokenAddress,
-    idempotencyKey,
-  });
-  // Callers read `transactionHash`; custody speaks `txHash`. Normalise here so
-  // the rest of the codebase keeps the field name it already uses.
-  return { transactionHash: result.txHash, explorerUrl: result.explorerUrl };
-};
+const sendToken = async () => walletOperationsUnavailable();
 
 const transactionHistory = async ({ userId }) => {
   const history = await prisma.transaction.findMany({

@@ -37,10 +37,10 @@ const getFundingInstructions = {
     return {
       success: true,
       instructions: [
-        { method: 'Fund account', steps: ['Use the Fund account button in the WhatsApp wallet menu when available for your account.'] },
-        { method: 'Receive', steps: ['Share your SendAm phone number or wallet address.', walletAddress ? `Your address: ${walletAddress}` : 'Create a wallet to receive its address.'] },
+        { method: 'Live funding', steps: ['Deposits and withdrawals are not enabled. Do not send funds to a SendAm address yet.'] },
+        { method: 'Wallet address', steps: [walletAddress ? `Your address: ${walletAddress}` : 'Create a wallet to view its address.'] },
       ],
-      note: 'Only use the asset and network shown in the wallet options.',
+      note: 'Wallet addresses are for display only until live deposit and balance support is enabled.',
     };
   },
 };

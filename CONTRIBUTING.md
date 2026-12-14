@@ -1,6 +1,6 @@
 # Contributing to SendAm
 
-Thank you for your interest in contributing to SendAm. SendAm is an open-source WhatsApp-first payments MVP on Lisk, focused on making blockchain payments easier for mobile-first users.
+Thank you for your interest in contributing to SendAm, a WhatsApp-first wallet setup and simulated payments project.
 
 Contributions are welcome across product, engineering, documentation, testing, security, and ecosystem integrations.
 
@@ -11,9 +11,8 @@ By participating in this project you agree to abide by our [Code of Conduct](COD
 SendAm currently focuses on:
 
 - WhatsApp-based wallet commands.
-- Wallet provisioning through the private custody service.
-- Token balance checks.
-- Token transfers.
+- Wallet provisioning through Privy.
+- A separate simulated wallet preview for testing transfers and balances.
 - Saved recipient aliases.
 - Confirmation-based payment flow.
 - Admin visibility for users, wallets, and transactions.
@@ -29,7 +28,7 @@ Good first areas include:
 - Improve frontend accessibility and responsiveness.
 - Add clearer API documentation.
 - Improve input validation for addresses, amounts, and phone numbers.
-- Add transaction receipt and explorer improvements.
+- Improve wallet creation and onboarding.
 - Improve admin dashboard usability.
 - Add deployment and environment setup docs.
 - Review security assumptions around wallet custody and key handling.
@@ -48,10 +47,10 @@ Larger areas include:
 
 ### Prerequisites
 
-- Node.js 18 or newer.
+- Node.js version listed in `.nvmrc`.
 - npm.
-- MongoDB running locally or a MongoDB connection URI.
-- Lisk Sepolia testnet configuration.
+- PostgreSQL running locally or a PostgreSQL connection URI.
+- Privy app credentials for creating real wallet addresses (optional for preview-only work).
 - WhatsApp Business Cloud API credentials if testing webhooks.
 
 ### Install Dependencies
@@ -199,19 +198,11 @@ Do not open public issues for serious security vulnerabilities involving:
 
 Instead, contact the maintainers privately if a security contact is available. If not, open a minimal issue saying you found a security concern and avoid posting exploit details publicly.
 
-## Chain-Specific Contribution Notes
+## Wallet Provider Notes
 
-When contributing on-chain functionality:
-
-- Use Lisk Sepolia testnet for development.
-- Do not use real funds in development.
-- Validate addresses before submitting transactions.
-- Store transaction hashes when payments are submitted.
-- Include block explorer links where useful.
-- Signing keys live in a separate private custody service. This repository must
-  never gain the ability to generate, store, or use one — a change that puts key
-  material back in this process will not be accepted.
-- Document any assumptions around tokens, decimals, and gas.
+- Keep Privy app secrets on the API service; never expose them to frontend code.
+- Use the simulated wallet preview for transfer testing.
+- Do not enable real deposits or transfers until the complete signing and balance flows have been reviewed.
 
 ## Documentation Contributions
 

@@ -45,7 +45,7 @@ module.exports = {
     allowInChatPin: process.env.ALLOW_IN_CHAT_PIN !== 'false',
   },
   // Per-user transfer guardrails. Amounts are in USDC. Defaults are sane for a
-  // testnet MVP; tighten via env before handling real value.
+  // wallet MVP; tighten via env before enabling live operations.
   limits: {
     maxSendAmount: Number(process.env.MAX_SEND_AMOUNT || 1000),
     dailySendAmount: Number(process.env.DAILY_SEND_LIMIT || 5000),
@@ -119,55 +119,9 @@ module.exports = {
     // Optional isolated fake-wallet service for product previews.
     baseUrl: String(process.env.SENDAM_DEMO_WALLET_API_URL || '').replace(/\/$/, ''),
   },
-  lisk: {
-    chainId: process.env.LISK_CHAIN_ID || 'lisk',
-    rpcUrl: process.env.LISK_RPC_URL,
-    escrowContractAddress: process.env.LISK_ESCROW_CONTRACT_ADDRESS,
-    usdcContractAddress: process.env.LISK_USDC_CONTRACT_ADDRESS,
-    explorerBaseUrl: process.env.LISK_EXPLORER_BASE_URL,
-    // The chain's native (gas) currency. Lisk is an OP Stack L2, so this is
-    // ETH — LSK itself lives on the chain as an ordinary ERC-20. Overridable
-    // only so a fork with a custom gas token doesn't need a code change.
-    nativeSymbol: process.env.LISK_NATIVE_SYMBOL || 'ETH',
-    // A funded platform wallet that pays gas top-ups into user wallets.
-    // Provision one by asking sendam-custody
-    // for the reserved "system:lisk-gas-wallet" ref, then funding the address
-    // it returns. Enough on its own — sendam-paymaster is optional (see
-    // payment/gasTopup.js).
-    gasWalletAddress: process.env.LISK_GAS_WALLET_ADDRESS,
-    // Local gas policy, used when sendam-paymaster isn't configured. A USDC
-    // transfer here costs roughly 0.0000001 ETH, so the defaults are ~500
-    // transfers as the floor and ~2000 as the refill target — small enough
-    // that a single faucet claim funds the treasury for a long time.
-    gasMinBalance: process.env.LISK_GAS_MIN_BALANCE || '0.00005',
-    gasTopUpTo: process.env.LISK_GAS_TOPUP_TO || '0.0002',
-    // Treasury the in-chat testnet faucet drips USDC.e from. Defaults to the
-    // gas wallet, so one funded system wallet covers both jobs.
-    faucetWalletAddress: process.env.LISK_FAUCET_WALLET_ADDRESS,
-  },
-  // sendam-custody: private HTTP microservice that generates and holds every
-  // wallet signing key, and is the only process that signs a transfer. Same
-  // x-sendam-signature HMAC contract as sendam-ai.
-  //
-  // Not optional in any deployment that moves money: without it wallets cannot
-  // be created and transfers cannot be signed. There is deliberately no local
-  // fallback — a fallback would mean a key in this process, which is the exact
-  // thing this boundary exists to prevent.
-  custody: {
-    baseUrl: process.env.CUSTODY_BASE_URL,
-    signingSecret: process.env.CUSTODY_SIGNING_SECRET,
-    timeoutMs: Number(process.env.CUSTODY_TIMEOUT_MS) || 20000,
-  },
-  // sendam-paymaster: private HTTP microservice that plans (never submits)
-  // gas/fee sponsorship. Same x-sendam-signature HMAC contract as sendam-ai.
-  paymaster: {
-    baseUrl: process.env.PAYMASTER_BASE_URL,
-    signingSecret: process.env.PAYMASTER_SIGNING_SECRET,
-    timeoutMs: Number(process.env.PAYMASTER_TIMEOUT_MS) || 15000,
-  },
   // sendam-settlement: private HTTP microservice — internal double-entry
   // ledger, fee quoting, and treasury bookkeeping. Same x-sendam-signature
-  // HMAC contract as sendam-ai/sendam-paymaster.
+  // HMAC contract as sendam-ai.
   settlement: {
     baseUrl: process.env.SETTLEMENT_BASE_URL,
     signingSecret: process.env.SETTLEMENT_SIGNING_SECRET,
@@ -175,19 +129,6 @@ module.exports = {
     // The ledger account fee revenue from executed on-chain sends is
     // recorded against, purely for internal reconciliation — not a real user.
     treasuryUserId: process.env.SETTLEMENT_TREASURY_USER_ID || 'treasury',
-  },
-  // In-chat testnet funding ("fund me"). Users cannot fund their own wallets:
-  // the keys live in sendam-custody and are never handed out, so the usual
-  // faucet-then-bridge errand isn't open to them. This closes that gap.
-  //
-  // Hard-gated to testnet chain ids in faucet/faucet.service.js regardless of
-  // this flag — on mainnet it would be an open drain on real funds for anyone
-  // able to send a WhatsApp message.
-  faucet: {
-    enabled: process.env.TESTNET_FAUCET_ENABLED !== 'false',
-    amount: process.env.TESTNET_FAUCET_AMOUNT || '10',
-    cooldownHours: Number(process.env.TESTNET_FAUCET_COOLDOWN_HOURS || 24),
-    maxPerUser: Number(process.env.TESTNET_FAUCET_MAX_PER_USER || 5),
   },
   pricing: {
     coinGeckoBaseUrl: process.env.COINGECKO_BASE_URL || 'https://api.coingecko.com/api/v3',

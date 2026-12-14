@@ -10,10 +10,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
-    "test": "node --test",
-    "wallet:check": "node scripts/check-wallet-funding.js",
-    "bridge:usdc": "node scripts/bridge-usdc-to-lisk.js",
-    "fund:user": "node scripts/fund-user.js"
+    "test": "node --test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.30.0",

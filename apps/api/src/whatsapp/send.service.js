@@ -4,7 +4,6 @@ const config = require('../config/env');
 const { executePayment } = require('../payment/payment.orchestrator');
 const { verifyPin } = require('../compliance/pin.service');
 const { isValidPin } = require('../utils/validators');
-const faucet = require('../faucet/faucet.service');
 const demoWallet = require('../demo/demo-wallet.client');
 const { sendTextMessage } = require('../services/whatsapp.service');
 const { sendTransferEmail } = require('../services/email.service');
@@ -83,39 +82,14 @@ const describeExecutionError = (error) => {
   if (/manual compliance review/i.test(message)) {
     return 'That payment needs a manual review before it can go through. Our team will be in touch.';
   }
-  // The two "not enough money" cases are completely different problems and
-  // need different actions from the user, so they must never share a message.
-  // Both are raised by the orchestrator's preflight with the real figures
-  // attached; the balances are the user's own, so quoting them back is fine.
-  const shortfall = message.match(/INSUFFICIENT_(?:TOKEN|GAS)_BALANCE: wallet holds (\S+) (\S+), needs (\S+)/);
-  if (message.startsWith('INSUFFICIENT_TOKEN_BALANCE')) {
-    const [, have, symbol, need] = shortfall || [];
-    // On testnet, point at the thing that actually fixes it rather than
-    // leaving "add funds" as an exercise the user can't complete — their key
-    // is held by this backend, so they can't fund the wallet themselves.
-    const remedy = faucet.configured()
-      ? ' Say "fund me" and I\'ll top you up with test USDC.'
-      : ' Add funds and try again.';
-    return `You don't have enough ${symbol || 'USDC'} for that payment — your wallet holds ${have || '0'}, and you tried to send ${need || 'more'}. Nothing was sent.${remedy}`;
-  }
-  if (message.startsWith('INSUFFICIENT_GAS_BALANCE')) {
-    const [, have] = shortfall || [];
-    return `Your wallet has the funds to send, but not enough ${config.lisk.nativeSymbol} to pay the network fee (it holds ${have || '0'} ${config.lisk.nativeSymbol}). Nothing was sent — a tiny amount, around 0.0001 ${config.lisk.nativeSymbol}, covers over a thousand transfers.`;
-  }
-
-  // Post-hoc revert strings, for anything that slipped past the preflight
-  // (a balance that changed between the check and the send).
-  if (/intrinsic transaction cost|insufficient funds for gas/i.test(message)) {
-    return `Your wallet doesn't have enough ${config.lisk.nativeSymbol} to pay the network fee. Nothing was sent.`;
-  }
   if (/insufficient|exceeds balance|transfer amount exceeds/i.test(message)) {
     return "You don't have enough in your wallet for that payment. Nothing was sent — check \"balance\" and try again.";
   }
-  if (/gas|LISK_GAS_WALLET_ADDRESS|paymaster/i.test(message)) {
-    return "I couldn't cover the network fee for that transfer right now. Nothing was sent — please try again shortly.";
-  }
-  if (/Lisk RPC is not configured|RPC|network|timeout|ETIMEDOUT|ECONNRESET/i.test(message)) {
+  if (/RPC|network|timeout|ETIMEDOUT|ECONNRESET/i.test(message)) {
     return "The network is not responding right now, so I didn't send anything. Please try again in a few minutes.";
+  }
+  if (/Live transfers are not enabled/i.test(message)) {
+    return 'Live transfers are not available yet. You can still create your wallet and view its address.';
   }
   if (/invalid address|unconfigured name|ENS/i.test(message)) {
     return "That recipient address isn't valid, so nothing was sent. Send me their phone number or a wallet address starting 0x.";

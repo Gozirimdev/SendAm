@@ -1,6 +1,5 @@
 // Lightweight request validators shared across surfaces. Deliberately free of
-// SDK concerns — chain-specific address validation belongs with the chain code
-// (see chain/lisk.reader.js), not here.
+// provider SDK concerns.
 
 const isValidPhoneNumber = (phone) => {
   return typeof phone === 'string' && phone.trim().length > 5;

@@ -1,19 +1,18 @@
 ﻿# SendAm
 
-SendAm is a WhatsApp wallet assistant. Users create a wallet, complete verification, set a payment PIN, and send funds to another SendAm user from chat.
+SendAm is a WhatsApp wallet assistant. Users can create a Privy wallet and view its address. Live deposits, balances, and transfers are not enabled yet.
 
 ## Current demo
 
-The current preview uses simulated funds. Demo addresses cannot receive real cryptocurrency. Transfers work between registered demo wallets on the same network, with supported assets checked before confirmation.
+The optional preview uses simulated funds. Demo addresses cannot receive real cryptocurrency. Simulated transfers work between registered demo wallets on the same network.
 
 - Wallet creation through Privy, with a separate optional wallet preview.
 - Verification and secure web-based payment PIN confirmation.
-- One-time simulated funding, balances, internal transfers, swaps, and history.
-- WhatsApp transfer confirmations and recipient notifications.
-- Optional email notifications for wallet creation and completed transfers.
+- Simulated funding, balances, internal transfers, swaps, and history.
+- Wallet creation notifications and account onboarding.
 - Admin dashboard for operational records and account review.
 
-Live wallet providers and older settlement integrations remain in the source tree. Their presence does not mean live transfers, cash-out, or escrow are enabled in this demo.
+The API stores Privy wallet IDs and public addresses. Privy signing, deposits, balance reads, and live transfers are not enabled.
 
 ## Repository
 
@@ -57,9 +56,9 @@ On the API service, set `SENDAM_DEMO_WALLET_API_URL` to the simulator's HTTPS or
 
 Set `RESEND_API_KEY` and `EMAIL_FROM` on the API service. Use a verified Resend sender domain for delivery to customers. The Resend test sender is restricted to the account owner's address.
 
-Wallet creation triggers a welcome email when an email address is available. Successfully completed SendAm transfers trigger separate sender and recipient emails when their addresses are available. Demo notifications explicitly identify simulated funds.
+Wallet creation triggers a welcome email when an email address is available. Simulated transfers trigger sender and recipient emails when their addresses are available; notifications identify simulated funds.
 
-Emails are best-effort: provider errors do not undo wallet creation or transfers, and there is no background retry or historical backfill. Older accounts without stored email addresses do not receive transfer emails. External blockchain deposits are not monitored by this notification flow.
+Emails are best-effort: provider errors do not undo wallet creation or simulated transfers, and there is no background retry or historical backfill. Older accounts without stored email addresses do not receive transfer emails.
 
 ## Deployment
 

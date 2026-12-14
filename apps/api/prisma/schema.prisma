@@ -69,22 +69,20 @@ model WebauthnCredential {
   @@index([userId])
 }
 
-// The public side of a wallet: which address belongs to which user. The signing
-// key is not here and never has a column — it lives in sendam-custody, which is
-// the only process that can decrypt or use one. `providerWalletId` holds the
-// custody `ref` (this user's id), which is how the two sides agree on which
-// wallet is which.
+// The public side of a wallet: which address belongs to which user. Signing
+// keys remain with the wallet provider. `providerWalletId` identifies the
+// external wallet record.
 model Wallet {
   id               String   @id @default(cuid())
   userId           String   @unique
   phoneNumber      String?
-  provider         String   @default("custody")
+  provider         String   @default("privy")
   providerWalletId String?
   address          String?
   publicKey        String?
-  primaryChain     String   @default("lisk")
-  supportedChains  String[] @default(["lisk"])
-  network          String   @default("custody")
+  primaryChain     String   @default("ethereum")
+  supportedChains  String[] @default(["ethereum"])
+  network          String   @default("privy")
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -159,7 +157,7 @@ model Escrow {
   arbiterId        String?
   amount           String
   asset            String    @default("USDC")
-  chain            String    @default("lisk")
+  chain            String    @default("ethereum")
   contractAddress  String?
   contractEscrowId String?
   status           String    @default("draft")
