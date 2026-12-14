@@ -731,21 +731,6 @@ test('tracks faucet history')
 
 ---
 
-## 15. Roqqu Integration
-
-### 15.1 Assessment
-**Status:** NOT STARTED ❌
-
-**Evidence:**
-- No `roqqu` references in codebase
-- Not mentioned in README or docs
-- No configuration variables
-
-**Action Required:**
-Research Roqqu API at https://roqqu-api.redocly.app/ and determine if integration adds value
-
----
-
 ## Summary Statistics
 
 | Category | Working | Partial | Scaffolded | Missing | Blocked |
@@ -781,7 +766,7 @@ Research Roqqu API at https://roqqu-api.redocly.app/ and determine if integratio
 ### P1 (High - Core Functionality)
 4. Add transaction confirmation tracking
 5. Implement reconciliation for stuck transactions
-6. Roqqu integration assessment
+
 
 ### P2 (Medium - Feature Completeness)
 7. KYC provider integration

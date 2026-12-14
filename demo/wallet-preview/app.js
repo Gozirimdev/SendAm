@@ -151,8 +151,8 @@ const setActiveWallet = async (address) => {
     return;
   }
   const [balanceResult, historyResult] = await Promise.all([
-    request('/api/ras/balances', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address }) }),
-    request(`/api/ras/transactions?address=${encodeURIComponent(address)}`),
+    request('/api/wallet-preview/balances', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address }) }),
+    request(`/api/wallet-preview/transactions?address=${encodeURIComponent(address)}`),
   ]);
   document.querySelector('#active-balance').textContent = new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 }).format(balanceResult.data.balance);
   document.querySelector('#active-usd').textContent = `${formatUsd(balanceResult.data.usdValue)} simulated demo value`;
@@ -161,8 +161,8 @@ const setActiveWallet = async (address) => {
 
 const refresh = async ({ preferredAddress = activeAddress } = {}) => {
   const [networkResult, walletResult] = await Promise.all([
-    request('/api/ras/networks'),
-    request('/api/ras/wallets'),
+    request('/api/wallet-preview/networks'),
+    request('/api/wallet-preview/wallets'),
   ]);
   walletLimit = walletResult.limit;
   wallets = walletResult.data;
@@ -215,7 +215,7 @@ walletForm.addEventListener('submit', async (event) => {
   chatCreateButton.disabled = true;
   createButton.querySelector('span:first-child').textContent = 'Creating SendAm wallet…';
   try {
-    const result = await request('/api/ras/wallets/generate-wallet', {
+    const result = await request('/api/wallet-preview/wallets/generate-wallet', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -252,7 +252,7 @@ sendForm.addEventListener('submit', async (event) => {
   sendButton.disabled = true;
   sendButton.textContent = 'Sending inside SendAm…';
   try {
-    const result = await request('/api/ras/wallets/send', {
+    const result = await request('/api/wallet-preview/wallets/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -296,7 +296,7 @@ fundButton.addEventListener('click', async () => {
   fundMessage.className = 'fund-message';
   fundMessage.textContent = 'Adding simulated funds…';
   try {
-    const result = await request('/api/ras/wallets/fund', {
+    const result = await request('/api/wallet-preview/wallets/fund', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ address: wallet.address }),

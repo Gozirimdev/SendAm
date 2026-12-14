@@ -32,17 +32,17 @@ src/
 
 ## Wallets
 
-This service holds **no wallet signing keys**. They are generated, stored, and used only inside the private custody service, which this API reaches over HMAC-authenticated HTTP (`src/custody/custody.client.js`). The API learns an address and a transaction hash; it has no key material and no way to decrypt any.
+Privy creates and manages Ethereum-compatible wallet keys. The API stores the wallet ID and public address returned by Privy; it does not receive private key material.
 
-`src/account/account.service.js` maps a SendAm user to an address. Wallet creation can use the private custody service or Roqqu API Services (RAS). RAS customer-wallet creation requires the customer's first name, last name, and email. Current balance reads, payment preflight, deposit crediting, and settlement are not wired for RAS wallets; newly created RAS addresses must not receive funds until those paths are implemented.
+`src/account/account.service.js` maps a SendAm user to a Privy wallet. Configure `PRIVY_APP_ID` and `PRIVY_APP_SECRET` on the API. Privy wallet creation currently supports Ethereum-compatible wallets. This API's balance, funding, and transfer paths are not yet wired to Privy, so newly created Privy addresses must not receive funds until those paths are implemented.
 
 Wallet provisioning is lazy and idempotent on the user id, so it is safe to call on any message: concurrent requests for one user converge on a single wallet.
 
 ### WhatsApp wallet onboarding
 
-First-time users receive a deterministic welcome reply and a **Create wallet** button without calling an AI provider. The button opens available custody and RAS network options. RAS networks are filtered to those marked active and wallet-generation-enabled by Roqqu. The user supplies first name, last name, and email before a RAS address is created. `ROQQU_MODE` defaults to `test`; use the matching Test API key in `ROQQU_API_KEY`. Set `ROQQU_MODE=live` only with a Live key after testing. RAS documents USDC on Base (not USDC on Ethereum). After address creation, the user receives a secure PIN/terms setup link. Deposits and transfers stay disabled in SendAm until its receive, balance, and settlement paths are implemented.
+First-time users receive a deterministic welcome reply and a **Create wallet** button without calling an AI provider. When Privy credentials are configured, the button creates an Ethereum wallet through Privy's server API. After address creation, the user receives a secure PIN/terms setup link. Deposits and transfers stay disabled for Privy wallets until the receive, balance, and signing paths are implemented.
 
-To run the wallet preview without Roqqu credentials, deploy `demo/roqqu-pitch` as a separate web service and set `SENDAM_DEMO_WALLET_API_URL` on this API to that service's HTTPS base URL. WhatsApp then uses the isolated simulator for wallet creation, balance checks, and one-time $100-equivalent funding. Transfers are only accepted between preview wallets on the same network. These balances and addresses are simulated and are not connected to Roqqu or a blockchain. Leave `SENDAM_DEMO_WALLET_API_URL` empty to use the normal custody/Roqqu configuration. See the demo folder README for deployment details.
+To run the wallet preview, deploy `demo/wallet-preview` as a separate web service and set `SENDAM_DEMO_WALLET_API_URL` on this API to that service's HTTPS base URL. WhatsApp then uses the isolated simulator for wallet creation, balance checks, and one-time $100-equivalent funding. Transfers are only accepted between preview wallets on the same network. These balances and addresses are simulated and are not connected to a blockchain. See the demo folder README for deployment details.
 
 ## Queues
 
@@ -354,7 +354,7 @@ Before a real-money launch, this backend still needs:
 
 ## Wallet-created emails
 
-Wallet creation through the demo/Roqqu onboarding flow sends a transactional email to the customer email collected during setup. Configure `RESEND_API_KEY` and `EMAIL_FROM` on the API service (not the demo service). Use a sender on a domain verified in Resend, for example `SendAm <notifications@your-domain.com>`. See https://resend.com/docs/api-reference/emails/send-email.
+Wallet creation sends a transactional email when the user email is available. Configure `RESEND_API_KEY` and `EMAIL_FROM` on the API service (not the demo service). Use a sender on a domain verified in Resend, for example `SendAm <notifications@your-domain.com>`. See https://resend.com/docs/api-reference/emails/send-email.
 
 Emails contain the wallet address and network, with a simulated-funds notice for demo wallets. No PINs or setup tokens are included. Existing-wallet lookups do not send emails. Custody flows without a collected email skip this notification. Email errors are logged without customer addresses or credentials and do not fail wallet creation. This is a best-effort notification: there is no background retry or historical backfill. A successful API response means the provider accepted the email, not that inbox delivery was verified.
 

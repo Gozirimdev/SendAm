@@ -6,7 +6,7 @@ SendAm is a WhatsApp wallet assistant. Users create a wallet, complete verificat
 
 The current preview uses simulated funds. Demo addresses cannot receive real cryptocurrency. Transfers work between registered demo wallets on the same network, with supported assets checked before confirmation.
 
-- Wallet creation with network selection and customer details.
+- Wallet creation through Privy, with a separate optional wallet preview.
 - Verification and secure web-based payment PIN confirmation.
 - One-time simulated funding, balances, internal transfers, swaps, and history.
 - WhatsApp transfer confirmations and recipient notifications.
@@ -22,12 +22,14 @@ Live wallet providers and older settlement integrations remain in the source tre
 | `apps/api` | Express API, WhatsApp flows, wallet services, Prisma schema |
 | `apps/landing` | Public website, onboarding, and payment confirmation |
 | `apps/admin` | Admin dashboard |
-| `demo/roqqu-pitch` | Standalone simulated wallet service |
+| `demo/wallet-preview` | Standalone simulated wallet service |
 | `packages/shared` | Shared frontend utilities |
 
 ## Local development
 
 Use the Node version in `.nvmrc`. Configure `apps/api/.env` from its `.env.example`, including `DATABASE_URL` and the required application secrets.
+
+Configure `PRIVY_APP_ID` and `PRIVY_APP_SECRET` on the API service to enable Ethereum wallet creation. SendAm currently creates and stores the Privy wallet address and ID; Privy signing, balance reads, deposits, and transfers are not enabled yet.
 
 ```sh
 npm install
@@ -42,20 +44,20 @@ Run the frontend dev commands in separate terminals. Configure `VITE_API_BASE_UR
 
 ## Demo service and storage
 
-Deploy `demo/roqqu-pitch` as a separate Node service with build command `npm ci` and start command `npm start`. Set:
+Deploy `demo/wallet-preview` as a separate Node service with build command `npm ci` and start command `npm start`. Set:
 
 - `DEMO_HOST=0.0.0.0`
 - `DATABASE_URL` to the PostgreSQL connection used for durable demo storage
 
 The simulator keeps its ledger in a separate `sendam_demo_ledger` table. It does not store demo balances in the main wallet records. PostgreSQL preserves balances, funding records, and history across service restarts. Without PostgreSQL, local development uses a JSON file; hosted file storage requires a persistent disk.
 
-On the API service, set `SENDAM_DEMO_WALLET_API_URL` to the simulator's HTTPS origin. See [the demo guide](demo/roqqu-pitch/README.md).
+On the API service, set `SENDAM_DEMO_WALLET_API_URL` to the simulator's HTTPS origin. See [the demo guide](demo/wallet-preview/README.md).
 
 ## Email notifications
 
 Set `RESEND_API_KEY` and `EMAIL_FROM` on the API service. Use a verified Resend sender domain for delivery to customers. The Resend test sender is restricted to the account owner's address.
 
-New demo/Roqqu wallet setup saves the submitted email address. Wallet creation triggers a welcome email. Successfully completed SendAm transfers trigger separate sender and recipient emails when their addresses are available. Demo notifications explicitly identify simulated funds.
+Wallet creation triggers a welcome email when an email address is available. Successfully completed SendAm transfers trigger separate sender and recipient emails when their addresses are available. Demo notifications explicitly identify simulated funds.
 
 Emails are best-effort: provider errors do not undo wallet creation or transfers, and there is no background retry or historical backfill. Older accounts without stored email addresses do not receive transfer emails. External blockchain deposits are not monitored by this notification flow.
 

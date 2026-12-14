@@ -18,7 +18,7 @@ const {
 } = require('./assistant.helpers');
 const {
   resolveUser, WALLET_CREATE_BUTTON, sendFirstWelcome, sendWalletAssetPicker, sendKycLink, startNameCollection,
-  createSelectedWallet, handleFundAccountButton, handlePendingRoqquWallet, handlePendingFlow,
+  createSelectedWallet, handleFundAccountButton, handlePendingFlow,
   handleGetStartedReply,
 } = require('./walletOnboarding.service');
 const { requestConfirmation, requestDemoSwapConfirmation, handlePendingPin } = require('./paymentFlow.service');
@@ -176,7 +176,6 @@ const processMessage = async (phoneNumber, whatsappName, incomingText, interacti
   if (await createSelectedWallet({ phoneNumber, user, interactionId })) return;
 
   if (await handlePendingPin({ phoneNumber, user, text })) return;
-  if (await handlePendingRoqquWallet({ phoneNumber, user, text })) return;
   if (await handlePendingFlow({ phoneNumber, user, text })) return;
   if (await handleGetStartedReply({ phoneNumber, user, text })) return;
 

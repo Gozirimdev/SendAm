@@ -6,7 +6,7 @@ const { resolveDestination, describeFailure } = require('./recipient.service');
 const { clearPendingSend, isExpired } = require('./send.service');
 const pinFlow = require('./pinFlow.service');
 const demoWallet = require('../demo/demo-wallet.client');
-const roqqu = require('../roqqu/roqqu.client');
+const networkCatalog = require('../wallet/networkCatalog');
 const { phoneCandidates, looksLikePhone } = require('../utils/phone');
 const { hasCompletedKyc } = require('./kycAccess.service');
 
@@ -29,7 +29,7 @@ const sendPinLinkOrCancel = async ({ phoneNumber, user, pendingSend, description
   return false;
 };
 
-const networkName = (code) => (roqqu.getSupportedWalletNetworks().find((item) => item.network === code)?.label || code).split(' · ')[0];
+const networkName = (code) => (networkCatalog.getSupportedWalletNetworks().find((item) => item.network === code)?.label || code).split(' (')[0];
 
 // Everything that must be true before a user can be asked to authorise a
 // payment. Each failure used to surface either as silence (an unhandled throw

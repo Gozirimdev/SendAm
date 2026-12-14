@@ -1,5 +1,5 @@
 {
-  "name": "sendam-roqqu-pitch-demo",
+  "name": "sendam-wallet-preview",
   "version": "1.0.0",
   "private": true,
   "description": "Standalone SendAm wallet and internal-transfer simulation for pitches.",

@@ -9,8 +9,10 @@ const getSupportedAssets = {
       const config = require('../../config/env');
       const provider = config.demoWallet.baseUrl
         ? require('../../demo/demo-wallet.client')
-        : require('../../roqqu/roqqu.client');
-      const networks = await provider.getAvailableWalletNetworks();
+        : require('../../privy/privy.client');
+      const networks = config.demoWallet.baseUrl
+        ? await provider.getAvailableWalletNetworks()
+        : (provider.configured() ? [{ asset: 'ETH', label: 'Ethereum (ETH)', network: 'ethereum' }] : []);
       return { success: true, assets: networks.map(({ asset, label, network }) => ({ symbol: asset, name: label, network })) };
     } catch (error) {
       return { success: false, error: 'Current wallet options are temporarily unavailable. Ask the user to open wallet options in WhatsApp.' };

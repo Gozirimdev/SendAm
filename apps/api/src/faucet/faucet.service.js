@@ -150,6 +150,12 @@ const dispense = async ({ user }) => {
   }
 
   const wallet = await accountService.createOrGetWallet({ user });
+  if (wallet.provider === 'privy') {
+    return {
+      status: 'unavailable',
+      message: 'Test funding is not enabled for this wallet yet. Please do not send funds to this address.',
+    };
+  }
   const destination = wallet.address || wallet.publicKey;
   if (!destination) {
     return {

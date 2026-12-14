@@ -46,9 +46,9 @@ const readiness = () => ({
 
   conversationalAi: aiReadiness(),
 
-  roqqu: config.roqqu.apiKey
+  privyWallets: config.privy.appId && config.privy.appSecret
     ? { ready: true }
-    : { ready: false, reason: 'ROQQU_API_KEY is not set.' },
+    : { ready: false, reason: 'PRIVY_APP_ID and PRIVY_APP_SECRET are not set.' },
 
   demoWallet: config.demoWallet.baseUrl
     ? { ready: true, mode: 'simulated', service: config.demoWallet.baseUrl }

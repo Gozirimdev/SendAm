@@ -24,7 +24,7 @@ try {
 
 // Load the simulator only after .env has been parsed because its storage
 // module reads DEMO_DATA_DIR during initialization.
-const rasSimulator = require('./api/ras-simulator');
+const walletPreview = require('./api/wallet-preview.service');
 
 const HOST = process.env.DEMO_HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT) || 4178;
@@ -69,7 +69,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   try {
     if (url.pathname.startsWith('/api/')) {
-      const handled = await rasSimulator.handle(req, res, url);
+      const handled = await walletPreview.handle(req, res, url);
       if (handled !== null) return;
       return sendError(res, 404, 'Unknown pitch-demo endpoint.');
     }

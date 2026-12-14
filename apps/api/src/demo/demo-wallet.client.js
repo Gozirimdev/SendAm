@@ -1,6 +1,6 @@
 const axios = require('axios');
 const config = require('../config/env');
-const roqqu = require('../roqqu/roqqu.client');
+const networkCatalog = require('../wallet/networkCatalog');
 
 // Keep this validation catalogue local: transfer/swap support is part of the
 // pitch simulator contract and shouldn't depend on a network request merely
@@ -20,7 +20,7 @@ const request = async (path, options = {}) => {
   try {
     const { data } = await axios({
       baseURL: baseUrl(),
-      url: `/api/ras${path}`,
+      url: `/api/wallet-preview${path}`,
       timeout: 12000,
       ...options,
       headers: { Accept: 'application/json', ...(options.headers || {}) },
@@ -55,29 +55,21 @@ const getAvailableWalletNetworks = async () => {
   if (remaining <= 0) {
     throw new Error(`The SendAm wallet preview has reached its ${Number(result.walletLimit) || 20}-wallet limit.`);
   }
-  const supported = new Map(roqqu.getSupportedWalletNetworks().map((item) => [item.network, item]));
+  const supported = new Map(networkCatalog.getSupportedWalletNetworks().map((item) => [item.network, item]));
   return result.data
     .filter((item) => Number(item.status) === 1 && Number(item.generate) === 1)
     .map((item) => supported.get(String(item.network).toLowerCase()))
     .filter(Boolean);
 };
 
-const generateWallet = async ({ network, customer, userId }) => {
-  const selected = roqqu.getSupportedWalletNetworks().find((item) => item.network === network);
+const generateWallet = async ({ network }) => {
+  const selected = networkCatalog.getSupportedWalletNetworks().find((item) => item.network === network);
   if (!selected) throw new Error('Choose a supported demo network.');
 
   const result = await request('/wallets/generate-wallet', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    data: {
-      network,
-      customer: {
-        email: customer.email,
-        first_name: customer.first_name,
-        last_name: customer.last_name,
-      },
-      source: 'whatsapp',
-    },
+    data: { network, source: 'whatsapp' },
   });
   const address = result.data?.address;
   if (!address) throw new Error('The demo service did not return a wallet address.');
@@ -143,4 +135,4 @@ const getTransactionHistory = async ({ address }) => request('/transactions', {
   params: { address },
 });
 
-module.exports = { getAvailableWalletNetworks, generateWallet, getWalletBalance, fundWallet, ensureWalletRegistered, transferWallet, swapWallet, getNetworkSwapAssets, getTransactionHistory };
+module.exports = { getAvailableWalletNetworks, getSupportedWalletNetworks: networkCatalog.getSupportedWalletNetworks, generateWallet, getWalletBalance, fundWallet, ensureWalletRegistered, transferWallet, swapWallet, getNetworkSwapAssets, getTransactionHistory };

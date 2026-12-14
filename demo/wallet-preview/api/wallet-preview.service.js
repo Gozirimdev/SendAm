@@ -141,7 +141,7 @@ const createWallet = async (req, res) => {
   const email = String(customer?.email || '').trim().toLowerCase();
   const firstName = String(customer?.first_name || customer?.firstName || '').trim();
   const lastName = String(customer?.last_name || customer?.lastName || '').trim();
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !firstName || !lastName) {
+  if (body.source !== 'whatsapp' && (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !firstName || !lastName)) {
     throw apiError('Customer email, first name, and last name are required.');
   }
 
@@ -359,16 +359,16 @@ const prices = async (_req, res) => json(res, 200, {
 });
 
 const handle = async (req, res, url) => {
-  if (req.method === 'GET' && url.pathname === '/api/ras/networks') return networks(req, res);
-  if (req.method === 'POST' && url.pathname === '/api/ras/wallets/generate-wallet') return createWallet(req, res);
-  if (req.method === 'GET' && url.pathname === '/api/ras/wallets') return listWallets(req, res);
-  if (req.method === 'POST' && url.pathname === '/api/ras/balances') return getBalance(req, res);
-  if (req.method === 'POST' && url.pathname === '/api/ras/wallets/fund') return fundWallet(req, res);
-  if (req.method === 'POST' && url.pathname === '/api/ras/wallets/import-legacy') return importLegacyWallet(req, res);
-  if (req.method === 'POST' && url.pathname === '/api/ras/wallets/send') return internalSend(req, res);
-  if (req.method === 'POST' && url.pathname === '/api/ras/trade/swap') return swap(req, res);
-  if (req.method === 'GET' && url.pathname === '/api/ras/transactions') return history(req, res, url);
-  if (req.method === 'GET' && url.pathname === '/api/ras/prices') return prices(req, res);
+  if (req.method === 'GET' && url.pathname === '/api/wallet-preview/networks') return networks(req, res);
+  if (req.method === 'POST' && url.pathname === '/api/wallet-preview/wallets/generate-wallet') return createWallet(req, res);
+  if (req.method === 'GET' && url.pathname === '/api/wallet-preview/wallets') return listWallets(req, res);
+  if (req.method === 'POST' && url.pathname === '/api/wallet-preview/balances') return getBalance(req, res);
+  if (req.method === 'POST' && url.pathname === '/api/wallet-preview/wallets/fund') return fundWallet(req, res);
+  if (req.method === 'POST' && url.pathname === '/api/wallet-preview/wallets/import-legacy') return importLegacyWallet(req, res);
+  if (req.method === 'POST' && url.pathname === '/api/wallet-preview/wallets/send') return internalSend(req, res);
+  if (req.method === 'POST' && url.pathname === '/api/wallet-preview/trade/swap') return swap(req, res);
+  if (req.method === 'GET' && url.pathname === '/api/wallet-preview/transactions') return history(req, res, url);
+  if (req.method === 'GET' && url.pathname === '/api/wallet-preview/prices') return prices(req, res);
   return null;
 };
 

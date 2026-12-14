@@ -12,7 +12,7 @@ const load = async () => {
   try {
     const parsed = JSON.parse(await fs.readFile(DATA_FILE, 'utf8'));
     // Keep only legacy fake addresses if upgrading from the earlier pitch demo.
-    // Real Roqqu addresses are deliberately excluded from this local simulator.
+    // Real blockchain addresses are deliberately excluded from this local simulator.
     if (Array.isArray(parsed)) {
       const wallets = parsed.filter((wallet) => String(wallet.address || '').startsWith('DEMO-')).map((wallet) => ({
         id: wallet.id,

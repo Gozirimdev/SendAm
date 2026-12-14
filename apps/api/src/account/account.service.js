@@ -1,20 +1,17 @@
 const custody = require('../custody/custody.client');
 const lisk = require('../chain/lisk.reader');
-const roqqu = require('../roqqu/roqqu.client');
+const privy = require('../privy/privy.client');
 const demoWallet = require('../demo/demo-wallet.client');
 const { writeAuditLog } = require('../common/audit.service');
 const prisma = require('../common/prisma');
 const { withIdAlias, withIdAliases } = require('../common/records');
 const { sendWalletCreatedEmail } = require('../services/email.service');
 
-// Wallet provisioning and movement, as seen from the public API.
-//
-// This process does not generate keys, hold keys, or sign anything — every one
-// of those steps happens in sendam-custody, behind an HMAC boundary. What lives
-// here is the mapping from a SendAm user to an address, the read paths (which
-// only ever touch public chain data), and the audit trail.
+// Wallet key creation and signing stay with the configured wallet provider.
+// This service stores provider IDs and public addresses, plus read paths and
+// the audit trail; it never handles private key material.
 
-const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody', roqquNetwork, roqquCustomer, demoNetwork, demoCustomer, asset }) => {
+const createOrGetWallet = async ({ user, phoneNumber, chain = 'ethereum', provider = 'privy', demoNetwork, demoCustomer, asset }) => {
   let owner = user;
   if (!owner) {
     owner = await prisma.user.findUnique({ where: { phoneNumber } });
@@ -23,12 +20,12 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
 
   const existing = await prisma.wallet.findUnique({ where: { userId: owner.id } });
   if (existing) return withIdAlias(existing);
-  if (!['roqqu', 'demo'].includes(provider) && !chain) {
+  if (!['privy', 'demo'].includes(provider) && !chain) {
     throw new Error('Choose a supported wallet network before creating a new wallet.');
   }
 
-  // Roqqu RAS wallet generation has no documented idempotency key. Serialize
-  // first-time provisioning per user so double taps do not create duplicates.
+  // Serialize first-time provisioning per user so double taps do not create
+  // duplicate provider wallets.
   let createdNow = false;
   const wallet = await prisma.$transaction(async (tx) => {
     // pg_advisory_xact_lock returns PostgreSQL `void`, which Prisma cannot
@@ -50,12 +47,12 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
     let network = asset ? `${chain}:${String(asset).toLowerCase()}` : chain;
     let supportedChains = [chain];
 
-    if (provider === 'roqqu') {
-      const generated = await roqqu.generateWallet({ network: roqquNetwork, customer: roqquCustomer });
+    if (provider === 'privy') {
+      const generated = await privy.createWallet({ ref: owner.id, chain });
       address = generated.address;
-      providerWalletId = generated.address;
+      providerWalletId = generated.id;
       savedChain = generated.chain;
-      network = `roqqu:${generated.network}:${generated.asset.toLowerCase()}`;
+      network = 'privy';
       supportedChains = [savedChain];
     } else if (provider === 'demo') {
       const generated = await demoWallet.generateWallet({ network: demoNetwork, customer: demoCustomer, userId: owner.id });
@@ -65,6 +62,7 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
       network = `demo:${generated.network}:${generated.asset.toLowerCase()}`;
       supportedChains = [savedChain];
     } else {
+      if (provider !== 'custody') throw new Error(`Unsupported wallet provider: ${provider}.`);
       const custodied = await custody.createWallet({ ref: owner.id, chain });
       if (String(custodied.chain || '').toLowerCase() !== String(chain).toLowerCase()) {
         throw new Error(`Wallet provider did not confirm the requested ${chain} network.`);
@@ -88,7 +86,7 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
         network,
       },
     });
-    const email = (demoCustomer || roqquCustomer)?.email;
+    const email = demoCustomer?.email;
     await tx.user.update({ where: { id: owner.id }, data: {
       walletId: created.id,
       ...(email ? { email: String(email).trim().toLowerCase() } : {}),
@@ -97,7 +95,7 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
     return created;
   }, { maxWait: 10000, timeout: 25000 });
 
-  if (createdNow && (wallet.provider === 'roqqu' || wallet.provider === 'custody' || wallet.provider === 'demo')) {
+  if (createdNow && ['privy', 'custody', 'demo'].includes(wallet.provider)) {
     await writeAuditLog({
       actorType: 'system',
       actorId: String(owner.id),
@@ -110,7 +108,7 @@ const createOrGetWallet = async ({ user, phoneNumber, chain, provider = 'custody
   // Send only after the wallet transaction commits. Existing-wallet lookups
   // and concurrent provisioning requests must not resend the welcome email.
   if (createdNow) {
-    await sendWalletCreatedEmail({ wallet, customer: demoCustomer || roqquCustomer });
+    await sendWalletCreatedEmail({ wallet, customer: demoCustomer });
   }
   return withIdAlias(wallet);
 };

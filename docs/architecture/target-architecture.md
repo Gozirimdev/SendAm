@@ -10,8 +10,7 @@ This document describes the target architecture for SendAm after implementing:
 2. **Secure AI-to-backend action registry**
 3. **Conversation context management**
 4. **Improved payment reliability**
-5. **Roqqu integration (if viable)**
-6. **Security hardening**
+5. **Security hardening**
 
 The core principle: **Preserve what works, upgrade what doesn't, complete what's scaffolded.**
 
@@ -110,8 +109,8 @@ The core principle: **Preserve what works, upgrade what doesn't, complete what's
         │              │              │
         ▼              ▼              ▼
   ┌──────────┐  ┌──────────┐  ┌──────────┐
-  │ Custody  │  │   Lisk   │  │ Roqqu    │
-  │ Service  │  │   RPC    │  │ (NEW?)   │
+  │ Privy    │  │   Lisk   │  │ sendam   │
+  │ Wallets  │  │   RPC    │  │ Services │
   └──────────┘  └──────────┘  └──────────┘
 ```
 
@@ -946,51 +945,6 @@ Conversation context requires Redis. Options:
 
 ---
 
-## Roqqu Integration Strategy
-
-### Assessment Checklist
-
-1. **API Capabilities**
-   - Does Roqqu provide custody (wallet creation/signing)?
-   - Does it support Lisk network?
-   - Does it offer balance queries?
-   - Does it support transfers?
-   - Are there webhooks for transaction status?
-
-2. **Value Proposition**
-   - What does Roqqu provide that sendam-custody doesn't?
-   - Would it replace custody service or complement it?
-   - Does it reduce operational complexity?
-   - Does it improve user experience?
-
-3. **Integration Requirements**
-   - What credentials are needed?
-   - Is there a test environment?
-   - What are the rate limits?
-   - What's the authentication method?
-
-### Integration Decision Matrix
-
-| Scenario | Recommendation |
-|----------|----------------|
-| Roqqu provides superior custody + Lisk support | Replace sendam-custody with Roqqu adapter |
-| Roqqu adds exchange liquidity, custody stays | Add Roqqu as separate rail |
-| Roqqu capabilities overlap with existing stack | Skip integration, focus on core AI features |
-| Roqqu not production-ready | Create adapter interface, mock for now |
-
-### Implementation If Viable
-
-```
-src/providers/
-├── custody/
-│   ├── provider.interface.js
-│   ├── sendam-custody.js    # Existing
-│   └── roqqu-custody.js     # NEW
-└── custody.factory.js       # Select provider based on config
-```
-
----
-
 ## Transaction Lifecycle Improvements
 
 ### Enhanced States
@@ -1354,10 +1308,9 @@ test('AI can handle balance queries', async () => {
 21. Refine prompts based on testing
 22. Load testing with mock users
 
-### Phase 5: Roqqu & Enhancements (Week 3-4)
-23. Research Roqqu API
-24. Assess integration value
-25. Implement if viable
+### Phase 5: Wallet provider enhancements (Week 3-4)
+23. Complete Privy wallet signing and transaction support
+24. Add balance and deposit monitoring for supported networks
 26. Transaction reconciliation job
 27. Enhanced monitoring
 

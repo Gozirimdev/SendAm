@@ -91,9 +91,9 @@ The UI changes make the platform feel less tied to a specific blockchain brand w
 
 ## Future Considerations
 
-If SendAm adds support for additional blockchains (e.g., Roqqu integration, other L2s):
+If SendAm adds support for additional blockchains (for example, Base or other EVM networks):
 - User-facing UI already supports this ("blockchain settlement" is network-agnostic)
-- Backend can maintain network-specific code (Lisk, Roqqu, etc.)
+- Backend can maintain network-specific code (Lisk, Ethereum, and other supported networks)
 - Admin dashboard could show network breakdown in transaction stats
 
 ## Files Modified

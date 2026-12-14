@@ -5,15 +5,12 @@ const prisma = require('../common/prisma');
 const logger = require('../utils/logger');
 const sendamAi = require('../sendamAi/sendamAi.client');
 const config = require('../config/env');
-const { isValidName } = require('../utils/validators');
-const custody = require('../custody/custody.client');
-const roqqu = require('../roqqu/roqqu.client');
+const privy = require('../privy/privy.client');
 const demoWallet = require('../demo/demo-wallet.client');
 const { hasCompletedKyc } = require('./kycAccess.service');
 
 const PENDING_FLOW_TTL_MS = 15 * 60 * 1000;
 const COLLECT_NAME_FLOW = 'collect_name';
-const ROQQU_CUSTOMER_FLOW = 'roqqu_wallet_customer';
 const GET_STARTED_TTL_MS = 15 * 60 * 1000;
 const REGISTRATION_TOKEN_TTL_MS = 30 * 60 * 1000;
 const WALLET_CREATE_BUTTON = 'sendam_create_wallet';
@@ -103,8 +100,8 @@ const sendFirstWelcome = async ({ phoneNumber, user }) => {
 
 const sendWalletAssetPicker = async (phoneNumber) => {
   const rows = [];
-  if (custody.configured()) {
-    rows.push({ id: 'sendam_asset_usdc_ethereum', title: 'USDC · Ethereum', description: 'SendAm wallet address on Ethereum' });
+  if (privy.configured()) {
+    rows.push({ id: 'sendam_asset_eth_ethereum', title: 'Ethereum wallet', description: 'Wallet created by Privy' });
   }
   if (config.demoWallet.baseUrl) {
     const demoWalletCount = await prisma.wallet.count({ where: { provider: 'demo' } });
@@ -116,7 +113,7 @@ const sendWalletAssetPicker = async (phoneNumber) => {
       const networks = await demoWallet.getAvailableWalletNetworks();
       for (const network of networks) {
         rows.push({
-          id: `sendam_ras_${network.network}`,
+          id: `sendam_demo_${network.network}`,
           title: network.label,
           description: 'Simulated SendAm wallet',
         });
@@ -131,28 +128,6 @@ const sendWalletAssetPicker = async (phoneNumber) => {
           : 'The SendAm wallet preview is temporarily unavailable, so I can’t offer wallet options right now. Please try again shortly.',
       );
       return;
-    }
-  } else if (config.roqqu.apiKey) {
-    try {
-      const networks = await roqqu.getAvailableWalletNetworks();
-      for (const network of networks) {
-        rows.push({
-          id: `sendam_ras_${network.network}`,
-          title: network.label,
-          description: 'Wallet address provided through Roqqu API Services',
-        });
-      }
-    } catch (error) {
-      logger.warn(`Could not load Roqqu wallet networks: ${error.message}`);
-      // Keep onboarding interactive during a temporary network-list outage.
-      // The selected network is still validated by Roqqu when we generate it.
-      for (const network of roqqu.getSupportedWalletNetworks()) {
-        rows.push({
-          id: `sendam_ras_${network.network}`,
-          title: network.label,
-          description: 'Check availability when creating this wallet',
-        });
-      }
     }
   }
   if (rows.length === 0) {
@@ -220,58 +195,24 @@ const handleFundAccountButton = async ({ phoneNumber, user, interactionId, text 
   return true;
 };
 
-const createRoqquWallet = async ({ phoneNumber, user, network, customer }) => {
-  let selection;
-  let wallet;
-  const provider = config.demoWallet.baseUrl ? 'demo' : 'roqqu';
-  try {
-    selection = roqqu.getSupportedWalletNetworks().find((item) => item.network === network);
-    if (!selection) throw new Error(`That ${provider} network is not currently enabled for wallet generation.`);
-    wallet = await walletService.createOrGetWallet({
-      user,
-      provider,
-      roqquNetwork: selection.network,
-      roqquCustomer: customer,
-      demoNetwork: selection.network,
-      demoCustomer: customer,
-      asset: selection.asset,
-    });
-  } catch (error) {
-    logger.warn(`${provider} wallet creation failed for ${phoneNumber}: ${error.message}`);
-    const message = provider === 'demo' && /100-wallet limit|supports 100 wallets/i.test(error.message)
-      ? 'The SendAm wallet preview has reached its 100-wallet limit, so I could not create another demo wallet.'
-      : `I could not create that ${provider === 'demo' ? 'demo' : 'Roqqu'} wallet right now. Please try again shortly. Your wallet has not been created.`;
-    await sendTextMessage(phoneNumber, message);
-    return;
-  }
-  await sendWalletCreatedMessage({ phoneNumber, user, selection, wallet });
-};
-
 const createSelectedWallet = async ({ phoneNumber, user, interactionId }) => {
-  if (typeof interactionId === 'string' && interactionId.startsWith('sendam_ras_')) {
-    const network = interactionId.slice('sendam_ras_'.length);
-    const selection = roqqu.getSupportedWalletNetworks().find((item) => item.network === network);
+  if (typeof interactionId === 'string' && interactionId.startsWith('sendam_demo_')) {
+    const network = interactionId.slice('sendam_demo_'.length);
+    const selection = demoWallet.getSupportedWalletNetworks().find((item) => item.network === network);
     if (!selection) {
-      await sendTextMessage(phoneNumber, 'That Roqqu network is not currently available. Please open the wallet options again.');
+      await sendTextMessage(phoneNumber, 'That preview network is not currently available. Please open the wallet options again.');
       return true;
     }
     if (user.walletId || await prisma.wallet.findUnique({ where: { userId: user.id } })) {
       await sendTextMessage(phoneNumber, 'You already have a SendAm wallet. Say “receive” to get its address.');
       return true;
     }
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { pendingFlow: { flow: ROQQU_CUSTOMER_FLOW, network, expiresAt: Date.now() + PENDING_FLOW_TTL_MS } },
-    });
-    await sendTextMessage(
-      phoneNumber,
-      `To create your ${selection.label} wallet with Roqqu, send your details in this format:\nemail@example.com | First name | Last name\n\nReply CANCEL to stop.`
-    );
+    await createDemoWallet({ phoneNumber, user, selection });
     return true;
   }
 
-  const selection = interactionId === 'sendam_asset_usdc_ethereum'
-    ? { provider: 'custody', chain: 'ethereum', asset: 'USDC', label: 'USDC on Ethereum' }
+  const selection = interactionId === 'sendam_asset_eth_ethereum'
+    ? { provider: 'privy', chain: 'ethereum', asset: 'ETH', label: 'Ethereum' }
     : null;
   if (!selection) return false;
 
@@ -291,6 +232,21 @@ const createSelectedWallet = async ({ phoneNumber, user, interactionId }) => {
 
   await sendWalletCreatedMessage({ phoneNumber, user, selection, wallet });
   return true;
+};
+
+const createDemoWallet = async ({ phoneNumber, user, selection }) => {
+  try {
+    const wallet = await walletService.createOrGetWallet({
+      user,
+      provider: 'demo',
+      demoNetwork: selection.network,
+      asset: selection.asset,
+    });
+    await sendWalletCreatedMessage({ phoneNumber, user, selection, wallet });
+  } catch (error) {
+    logger.warn(`Preview wallet creation failed for ${phoneNumber}: ${error.message}`);
+    await sendTextMessage(phoneNumber, 'I could not create that preview wallet right now. Please try again shortly.');
+  }
 };
 
 const completeNameCollection = async ({ phoneNumber, user, name }) => {
@@ -347,47 +303,6 @@ const handlePendingFlow = async ({ phoneNumber, user, text }) => {
   return true;
 };
 
-// RAS requires the customer's first name, last name, and email to generate a
-// customer wallet. Keep this short-lived onboarding state in the existing JSON
-// field; the details are sent to Roqqu but are not stored on the SendAm user.
-const handlePendingRoqquWallet = async ({ phoneNumber, user, text }) => {
-  const pending = user.pendingFlow;
-  if (pending?.flow !== ROQQU_CUSTOMER_FLOW) return false;
-
-  if (Date.now() > Number(pending.expiresAt || 0)) {
-    await prisma.user.update({ where: { id: user.id }, data: { pendingFlow: null } });
-    await sendTextMessage(phoneNumber, 'That wallet request expired. Say “create wallet” to start again.');
-    return true;
-  }
-
-  if (String(text || '').trim().toLowerCase() === 'cancel') {
-    await prisma.user.update({ where: { id: user.id }, data: { pendingFlow: null } });
-    await sendTextMessage(phoneNumber, 'Wallet creation cancelled.');
-    return true;
-  }
-
-  const parts = String(text || '').split('|').map((part) => part.trim());
-  const isEmail = (value) => typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-  // Prefer the same field order as Roqqu's request example (email, first name,
-  // last name), while continuing to accept the previous first/last/email order.
-  const [email, firstName, lastName] = parts.length === 3 && isEmail(parts[0])
-    ? parts
-    : [parts[2], parts[0], parts[1]];
-  if (parts.length !== 3 || !isValidName(firstName) || !isValidName(lastName) || !isEmail(email)) {
-    await sendTextMessage(phoneNumber, 'Please send all three details in this format:\nemail@example.com | First name | Last name\n\nReply CANCEL to stop.');
-    return true;
-  }
-
-  await prisma.user.update({ where: { id: user.id }, data: { pendingFlow: null } });
-  await createRoqquWallet({
-    phoneNumber,
-    user,
-    network: pending.network,
-    customer: { first_name: firstName, last_name: lastName, email: email.toLowerCase() },
-  });
-  return true;
-};
-
 const GET_STARTED_YES_WORDS = ['yes', 'yeah', 'yep', 'yea', 'sure', 'ok', 'okay', 'go ahead', "let's go", 'lets go'];
 const GET_STARTED_NO_WORDS = ['no', 'nope', 'nah', 'not now', 'later', 'maybe later'];
 
@@ -422,4 +337,4 @@ const handleGetStartedReply = async ({ phoneNumber, user, text }) => {
   return true;
 };
 
-module.exports = { resolveUser, WALLET_CREATE_BUTTON, FUND_ACCOUNT_BUTTON, sendFirstWelcome, sendWalletAssetPicker, sendKycLink, startNameCollection, createSelectedWallet, handleFundAccountButton, handlePendingRoqquWallet, handlePendingFlow, handleGetStartedReply };
+module.exports = { resolveUser, WALLET_CREATE_BUTTON, FUND_ACCOUNT_BUTTON, sendFirstWelcome, sendWalletAssetPicker, sendKycLink, startNameCollection, createSelectedWallet, handleFundAccountButton, handlePendingFlow, handleGetStartedReply };

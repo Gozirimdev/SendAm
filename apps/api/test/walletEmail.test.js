@@ -69,7 +69,7 @@ test('creation sends after commit; existing and raced wallets do not send', asyn
   stub('../src/common/audit.service', { writeAuditLog: async () => {} });
   stub('../src/custody/custody.client', {});
   stub('../src/chain/lisk.reader', {});
-  stub('../src/roqqu/roqqu.client', {});
+  stub('../src/privy/privy.client', {});
   stub('../src/demo/demo-wallet.client', { generateWallet: async () => ({ address: wallet.address, network: 'bitcoin', asset: 'BTC', chain: 'bitcoin' }) });
   stub('../src/services/email.service', { sendWalletCreatedEmail: async args => { assert.equal(committed, true); notifications.push(args); } });
   const { createOrGetWallet } = require('../src/account/account.service');

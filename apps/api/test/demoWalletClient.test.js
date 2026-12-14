@@ -12,7 +12,6 @@ stub('axios', async () => {
   return { data: response };
 });
 stub('../src/config/env', { demoWallet: { baseUrl: 'https://demo.example.test' } });
-stub('../src/roqqu/roqqu.client', {});
 const client = require('../src/demo/demo-wallet.client');
 
 test('gateway failures and lost responses preserve an uncertain outcome', async () => {

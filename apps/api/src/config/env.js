@@ -109,14 +109,14 @@ module.exports = {
     conversationTtlSec: Number(process.env.AI_CONVERSATION_TTL_SEC) || 1800,
     maxContextMessages: Number(process.env.AI_MAX_CONTEXT_MESSAGES) || 20,
   },
-  roqqu: {
-    apiKey: process.env.ROQQU_API_KEY,
-    // Test mode is the safe default. Set ROQQU_MODE=live only with the live key.
-    mode: String(process.env.ROQQU_MODE || 'test').toLowerCase() === 'live' ? 'live' : 'test',
+  privy: {
+    appId: process.env.PRIVY_APP_ID || '',
+    appSecret: process.env.PRIVY_APP_SECRET || '',
+    baseUrl: String(process.env.PRIVY_API_BASE_URL || 'https://api.privy.io/v1').replace(/\/$/, ''),
+    timeoutMs: Number(process.env.PRIVY_TIMEOUT_MS) || 15000,
   },
   demoWallet: {
-    // When configured, WhatsApp wallet onboarding uses the isolated fake-wallet
-    // service instead of calling Roqqu. Leave unset for the normal provider path.
+    // Optional isolated fake-wallet service for product previews.
     baseUrl: String(process.env.SENDAM_DEMO_WALLET_API_URL || '').replace(/\/$/, ''),
   },
   lisk: {
